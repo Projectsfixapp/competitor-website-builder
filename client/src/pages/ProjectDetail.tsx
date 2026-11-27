@@ -152,6 +152,8 @@ export default function ProjectDetail() {
   const analysis = sseAnalysis?.insights ?? data?.analysis;
   const project = data?.project;
   const website = data?.website;
+  // Vorschau gibt es für Legacy-HTML ODER für einen Compiler-Build
+  const hasSite = Boolean(website || data?.build);
 
   if (isLoading) {
     return (
@@ -200,7 +202,7 @@ export default function ProjectDetail() {
         </span>
       }
       actions={
-        isDone && website ? (
+        isDone && hasSite ? (
           <Link href={`/project/${projectId}/preview`}>
             <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
               <Eye size={14} className="mr-1.5" /> Website ansehen
@@ -324,7 +326,7 @@ export default function ProjectDetail() {
         )}
 
         {/* ── Done Banner ───────────────────────────────────────────────── */}
-        {isDone && website && (
+        {isDone && hasSite && (
           <div className="card-premium p-5 bg-emerald-50 border-emerald-200">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -332,7 +334,7 @@ export default function ProjectDetail() {
                 <div>
                   <p className="text-sm font-semibold text-emerald-700">Website erfolgreich generiert!</p>
                   <p className="text-xs text-emerald-600 mt-0.5">
-                    Öffne die Vorschau, um die Website zu bearbeiten und zu exportieren.
+                    Öffne die Vorschau: alle Seiten sind klickbar. Download oder Betreuung nach dem Kauf.
                   </p>
                 </div>
               </div>

@@ -437,6 +437,24 @@ describe("projects.reviseViaChat", () => {
   });
 });
 
+describe("projects.get – Build-Metadaten ohne Artefakt", () => {
+  it("liefert id/buildHash, aber nie Dateien des Builds", async () => {
+    const { getLatestSiteBuild } = await import("./db");
+    vi.mocked(getLatestSiteBuild).mockResolvedValueOnce({
+      id: 5,
+      projectId: 1,
+      buildHash: "c".repeat(64),
+      modelVersion: 1,
+      artifact: JSON.stringify({ files: [{ path: "index.html", content: "<html>GEHEIM</html>" }] }),
+      status: "draft",
+      createdAt: new Date("2026-01-03"),
+    } as any);
+    const result = await appRouter.createCaller(createAuthContext()).projects.get({ id: 1 });
+    expect(result.build).toEqual({ id: 5, buildHash: "c".repeat(64), createdAt: new Date("2026-01-03") });
+    expect(JSON.stringify(result)).not.toContain("GEHEIM");
+  });
+});
+
 describe("projects.revisions / restoreRevision (P1-03)", () => {
   const foreignProject = {
     id: 99,

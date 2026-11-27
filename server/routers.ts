@@ -19,6 +19,7 @@ import {
   listWebsiteRevisions,
   restoreWebsiteRevision,
   saveSiteBuild,
+  getLatestSiteBuild,
   saveBrandAssetsToUser,
   updateCompetitorUrlScraped,
   updateGeneratedWebsiteHtml,
@@ -144,7 +145,12 @@ export const appRouter = router({
                 updatedAt: rawWebsite.updatedAt,
               }
           : undefined;
-        return { project, urls, analysis, website };
+        // Neuer Build (Compiler): nur Metadaten, nie das Artefakt (Leckschutz wie oben).
+        const latestBuild = await getLatestSiteBuild(input.id);
+        const build = latestBuild
+          ? { id: latestBuild.id, buildHash: latestBuild.buildHash, createdAt: latestBuild.createdAt }
+          : null;
+        return { project, urls, analysis, website, build };
       }),
 
     create: publicProcedure
