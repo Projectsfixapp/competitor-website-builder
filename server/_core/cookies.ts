@@ -42,7 +42,9 @@ export function getSessionCookieOptions(
   return {
     httpOnly: true,
     path: "/",
-    sameSite: "none",
+    // lax statt none: none ohne Secure verwerfen Browser (HTTP/Tunnel); lax schützt zusätzlich vor CSRF
+    // und erlaubt Top-Level-Rückleitungen (Stripe). Die Preview nutzt Token, keine Cookies.
+    sameSite: "lax",
     secure: isSecureRequest(req),
   };
 }
