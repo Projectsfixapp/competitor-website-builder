@@ -16,10 +16,12 @@ Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
 - **Phase 1:** P1-01 ✓ · P1-02 ✓ · P1-03 ✓ (Revisionen, Migration 0008) · P1-04 ✓ (keine Base64 im Prompt) · P1-05 ✓ (atomarer Start-Claim, 409). Tests 142/142, tsc 0; jede neue Testgruppe mit Positivkontrolle rot gegen alten Code.
 - **MySQL-Integration ✓ (27.11. 23:15, Server 2, mysql:8.4 Wegwerf-Container):** `server/integration/mysql.int.test.ts` 4/4 grün — Migrationen 0000–0009 auf frischer DB, Claim (parallel genau 1 Gewinner, verwaist >15 min startbar, done nie), Revisionen (Sicherung, identisch ohne Revision, Restore, Deckel 20), site_builds idempotent, Stripe-Dedup + Widerruf hält gegen Replay. Positivkontrolle: Tabellenzählung direkt in MySQL (10 Migrationen, 20 Revisionen, 3 Events). Container entfernt.
 - **Offen:** Client-Meldung bei 409 präzisieren; Migration gegen Altdaten (Legacy `manus`-Werte) ungeprüft.
-- **Neu priorisiert (D-007):** vertikaler Slice bis Dennis' Abnahme: SiteModel → Compiler (mehrseitig, LIMpact-Qualität, Animation, SEO/GEO) → geschützte Preview → Stripe (Einmal+Download / Betreuung) → Testinstanz S2 → Mail.
-- **Strang B gemergt** (d77cef3): site_builds, Preview-Gateway, Stripe, Entitlements, Download, Client; 210 Tests.
-- **Läuft:** Subagent A `server/site/**` (Compiler, Bausteine, Animation, SEO/GEO, Claim-Validator, Content-Generator). Danach: Merge + Pipeline-Anschluss + Browser-Sichtprüfung.
-- **Danach:** P1-06 ff. (Mandanten, Evidence Store, Job-Tabelle).
+- **Vertikaler Slice D-007 (Stand 28.11.2026 00:10):** Strang A (Compiler) + B (Preview/Stripe) gemergt (0a7e4fd, d77cef3), Pipeline baut per SiteModel+Compiler (9f09582), Fixes Cookie SameSite=Lax (4318140) und Vorschau-Knopf für Builds (81df95a). Tests 277 + 4 MySQL-Integration.
+- **Testinstanz Server 2 läuft:** `docker compose -p cwb -f deploy/s2/docker-compose.yml --env-file /opt/arbeit/cwb.env` → `cwb-app` (172.18.0.1:3512) + `cwb-db` (mysql 8.4, 127.0.0.1:3313). Secrets nur in `/opt/arbeit/cwb.env` (600), Demo-Passwort für Dennis in `/opt/arbeit/cwb-demo.env` (600). Demo-Konto Dennis (OWNER_EMAIL) + Prüfkonto `pruefer@cwb-test.invalid` je mit Demo-Projekt (Elektro-Fixture, 8 Seiten).
+- **Browser-Abnahme (Chrome über SSH-Tunnel, 28.11.):** Login ✓, Projekt → Vorschau ✓, Navigation zwischen Unterseiten im Sandbox-iframe ✓, Scroll-Story vorwärts/rückwärts ✓, Mobilansicht + Menü ✓, keine Konsolenfehler ✓, Export/HTML ohne Kauf → Kaufdialog ✓, `/api/site/2/download` → 402 ✓, `projects.get` ohne HTML ✓, iframe vom App-Fenster nicht zugreifbar ✓.
+- **NICHT öffentlich:** Caddy-Block `cwb-62-238-48-172.sslip.io` vom Auto-Mode blockiert (gemeinsamer Caddy mit limpact-hub.de live) → Dennis-Freigabe nötig.
+- **Offen bis „fertig" (D-007):** echter KI-Lauf (Key fehlt), Stripe-Testkeys + Preise + Testkauf, öffentliche URL, Mail an Dennis. Kosmetik: App-Token `bg-secondary` rendert türkis (seit Ursprungsstand d6a3d11, nur Tool-UI).
+- **Aus Master Build Order noch offen (nicht Teil von D-007):** GEO-Messung (Adapter), SEO-Datenadapter, Mehrseiten-Crawl, 4K-Motion-Pipeline, Growth-Editor, Monitoring, Mandanten.
 
 ## Blocker
 - Keine Keys/Verträge für SEO-/GEO-Provider verifiziert (wartet auf `PROVIDER_MATRIX.md`).
