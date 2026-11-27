@@ -1,0 +1,54 @@
+# Testinstanz auf Server 2 (Bau-/Vorführumgebung). Nicht Produktion.
+# Start:  docker compose -p cwb -f deploy/s2/docker-compose.yml --env-file /opt/arbeit/cwb.env up -d --build
+# Die App ist nur am Docker-Gateway 172.18.0.1 erreichbar; öffentlich über Caddy (jarvis-bridge).
+services:
+  db:
+    image: mysql:8.4
+    container_name: cwb-db
+    restart: unless-stopped
+    command: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: cwb
+      MYSQL_USER: cwb
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - cwb_mysql:/var/lib/mysql
+    ports:
+      - "127.0.0.1:3313:3306" # nur lokal: Migrationen/Seed vom Host
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: cwb-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: mysql://cwb:${MYSQL_PASSWORD}@db:3306/cwb
+      JWT_SECRET: ${JWT_SECRET}
+      OWNER_EMAIL: ${OWNER_EMAIL}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ONETIME: ${STRIPE_PRICE_ONETIME:-}
+      STRIPE_PRICE_CARE: ${STRIPE_PRICE_CARE:-}
+    ports:
+      - "172.18.0.1:3512:3000"
+    mem_limit: 768m
+
+volumes:
+  cwb_mysql:
