@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser,
@@ -7,8 +7,10 @@ import {
   generatedWebsites,
   projects,
   users,
+  websiteRevisions,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { saveWebsiteWithRevision, type RevisionReason, type RevisionStore } from "./revisions";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -276,26 +278,68 @@ export async function getAnalysisResult(projectId: number) {
 
 // ─── Generated Websites ───────────────────────────────────────────────────────
 
+type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** RevisionStore auf einer laufenden Transaktion; die Zeile wird für die Dauer gesperrt. */
+function revisionStore(tx: Tx): RevisionStore {
+  return {
+    async getCurrent(projectId) {
+      const rows = await tx
+        .select({ htmlContent: generatedWebsites.htmlContent, configJson: generatedWebsites.configJson })
+        .from(generatedWebsites)
+        .where(eq(generatedWebsites.projectId, projectId))
+        .limit(1)
+        .for("update");
+      const row = rows[0];
+      return row ? { htmlContent: row.htmlContent, configJson: row.configJson ?? null } : undefined;
+    },
+    async insertRevision(projectId, snapshot, replacedBy) {
+      await tx.insert(websiteRevisions).values({
+        projectId,
+        htmlContent: snapshot.htmlContent,
+        configJson: snapshot.configJson,
+        replacedBy,
+      });
+    },
+    async writeCurrent(projectId, next, exists) {
+      if (exists) {
+        await tx
+          .update(generatedWebsites)
+          .set({ htmlContent: next.htmlContent, configJson: next.configJson })
+          .where(eq(generatedWebsites.projectId, projectId));
+      } else {
+        await tx
+          .insert(generatedWebsites)
+          .values({ projectId, htmlContent: next.htmlContent, configJson: next.configJson });
+      }
+    },
+    async pruneRevisions(projectId, keep) {
+      const stale = await tx
+        .select({ id: websiteRevisions.id })
+        .from(websiteRevisions)
+        .where(eq(websiteRevisions.projectId, projectId))
+        .orderBy(desc(websiteRevisions.id))
+        .limit(1000)
+        .offset(keep);
+      if (stale.length > 0) {
+        await tx.delete(websiteRevisions).where(inArray(websiteRevisions.id, stale.map((r) => r.id)));
+      }
+    },
+  };
+}
+
 export async function upsertGeneratedWebsite(
   projectId: number,
   htmlContent: string,
-  configJson: Record<string, unknown>
+  configJson: Record<string, unknown>,
+  reason: RevisionReason = "generated"
 ) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");
-  const existing = await db
-    .select()
-    .from(generatedWebsites)
-    .where(eq(generatedWebsites.projectId, projectId))
-    .limit(1);
-  if (existing.length > 0) {
-    await db
-      .update(generatedWebsites)
-      .set({ htmlContent, configJson })
-      .where(eq(generatedWebsites.projectId, projectId));
-  } else {
-    await db.insert(generatedWebsites).values({ projectId, htmlContent, configJson });
-  }
+  return db.transaction((tx) =>
+    saveWebsiteWithRevision(revisionStore(tx), projectId, { htmlContent, configJson }, reason)
+  );
 }
 
 export async function getGeneratedWebsite(projectId: number) {
@@ -312,8 +356,54 @@ export async function getGeneratedWebsite(projectId: number) {
 export async function updateGeneratedWebsiteHtml(projectId: number, htmlContent: string) {
   const db = await getDb();
   if (!db) return;
-  await db
-    .update(generatedWebsites)
-    .set({ htmlContent })
-    .where(eq(generatedWebsites.projectId, projectId));
+  await db.transaction(async (tx) => {
+    const store = revisionStore(tx);
+    const current = await store.getCurrent(projectId);
+    if (!current) return; // bisheriges Verhalten: ohne generierte Website nichts schreiben
+    await saveWebsiteWithRevision(store, projectId, { htmlContent, configJson: current.configJson }, "manual_edit");
+  });
+}
+
+export async function listWebsiteRevisions(projectId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      id: websiteRevisions.id,
+      replacedBy: websiteRevisions.replacedBy,
+      createdAt: websiteRevisions.createdAt,
+      size: sql<number>`CHAR_LENGTH(${websiteRevisions.htmlContent})`,
+    })
+    .from(websiteRevisions)
+    .where(eq(websiteRevisions.projectId, projectId))
+    .orderBy(desc(websiteRevisions.id));
+}
+
+export async function getWebsiteRevision(projectId: number, revisionId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db
+    .select()
+    .from(websiteRevisions)
+    .where(and(eq(websiteRevisions.projectId, projectId), eq(websiteRevisions.id, revisionId)))
+    .limit(1);
+  return rows[0];
+}
+
+/** Stellt eine Revision wieder her; die aktuelle Fassung wird dabei selbst als Revision gesichert. */
+export async function restoreWebsiteRevision(projectId: number, revisionId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select()
+      .from(websiteRevisions)
+      .where(and(eq(websiteRevisions.projectId, projectId), eq(websiteRevisions.id, revisionId)))
+      .limit(1);
+    const revision = rows[0];
+    if (!revision) return undefined;
+    const next = { htmlContent: revision.htmlContent, configJson: revision.configJson ?? null };
+    await saveWebsiteWithRevision(revisionStore(tx), projectId, next, "restore");
+    return next;
+  });
 }

@@ -1,4 +1,5 @@
 import {
+  index,
   int,
   json,
   longtext,
@@ -138,3 +139,19 @@ export const generatedWebsites = mysqlTable("generated_websites", {
 
 export type GeneratedWebsite = typeof generatedWebsites.$inferSelect;
 export type InsertGeneratedWebsite = typeof generatedWebsites.$inferInsert;
+
+// ─── Website Revisions (P1-03) ────────────────────────────────────────────────
+// Snapshot der VORHERIGEN Fassung vor jedem Überschreiben von generated_websites.
+// Erlaubt Wiederherstellung nach kaputten KI-Änderungen oder Fehlbedienung.
+
+export const websiteRevisions = mysqlTable("website_revisions", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  htmlContent: longtext("htmlContent").notNull(),
+  configJson: json("configJson").$type<Record<string, unknown>>(),
+  /** Was die gesicherte Fassung ersetzt hat. */
+  replacedBy: mysqlEnum("replacedBy", ["generated", "manual_edit", "chat_revision", "restore"]).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [index("website_revisions_project_idx").on(t.projectId)]);
+
+export type WebsiteRevision = typeof websiteRevisions.$inferSelect;

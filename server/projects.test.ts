@@ -59,6 +59,12 @@ vi.mock("./db", () => ({
   updateProjectOwnSiteData: vi.fn().mockResolvedValue(undefined),
   upsertAnalysisResult: vi.fn().mockResolvedValue(undefined),
   upsertGeneratedWebsite: vi.fn().mockResolvedValue(undefined),
+  listWebsiteRevisions: vi.fn().mockResolvedValue([
+    { id: 7, replacedBy: "chat_revision", createdAt: new Date("2026-01-02"), size: 1234 },
+  ]),
+  restoreWebsiteRevision: vi.fn().mockImplementation(async (_projectId: number, revisionId: number) =>
+    revisionId === 7 ? { htmlContent: "<html><body>Alt</body></html>", configJson: null } : undefined
+  ),
   countUnclaimedAnonymousProjects: vi.fn().mockResolvedValue(0),
   claimAnonymousProjects: vi.fn().mockResolvedValue([]),
   saveBrandAssetsToUser: vi.fn().mockResolvedValue(undefined),
@@ -391,6 +397,57 @@ describe("projects.reviseViaChat", () => {
       updatedAt: new Date("2026-01-01"),
     } as any);
     await expect(caller.projects.reviseViaChat({ projectId: 99, message: "Hallo" })).rejects.toThrow();
+  });
+});
+
+describe("projects.revisions / restoreRevision (P1-03)", () => {
+  const foreignProject = {
+    id: 99,
+    userId: 999,
+    anonymousId: null,
+    name: "Fremdes Projekt",
+    status: "done",
+    llmProvider: "claude",
+    errorMessage: null,
+    createdAt: new Date("2026-01-01"),
+    updatedAt: new Date("2026-01-01"),
+  };
+
+  it("Chat-Revision speichert mit Grund chat_revision (Vorversion wird gesichert)", async () => {
+    const { upsertGeneratedWebsite } = await import("./db");
+    vi.mocked(upsertGeneratedWebsite).mockClear();
+    const caller = appRouter.createCaller(createAuthContext());
+    await caller.projects.reviseViaChat({ projectId: 1, message: "Mach den Button rot" });
+    expect(upsertGeneratedWebsite).toHaveBeenCalledWith(1, expect.any(String), expect.anything(), "chat_revision");
+  });
+
+  it("listet Vorversionen des eigenen Projekts", async () => {
+    const caller = appRouter.createCaller(createAuthContext());
+    const result = await caller.projects.revisions({ projectId: 1 });
+    expect(result[0]).toMatchObject({ id: 7, replacedBy: "chat_revision" });
+  });
+
+  it("stellt eine Vorversion wieder her", async () => {
+    const caller = appRouter.createCaller(createAuthContext());
+    await expect(caller.projects.restoreRevision({ projectId: 1, revisionId: 7 })).resolves.toEqual({
+      htmlContent: "<html><body>Alt</body></html>",
+    });
+  });
+
+  it("unbekannte Version -> NOT_FOUND", async () => {
+    const caller = appRouter.createCaller(createAuthContext());
+    await expect(caller.projects.restoreRevision({ projectId: 1, revisionId: 8 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("fremde Projekte: weder auflisten noch wiederherstellen", async () => {
+    const { getProjectById, restoreWebsiteRevision } = await import("./db");
+    vi.mocked(restoreWebsiteRevision).mockClear();
+    const caller = appRouter.createCaller(createAuthContext());
+    vi.mocked(getProjectById).mockResolvedValueOnce(foreignProject as any);
+    await expect(caller.projects.revisions({ projectId: 99 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    vi.mocked(getProjectById).mockResolvedValueOnce(foreignProject as any);
+    await expect(caller.projects.restoreRevision({ projectId: 99, revisionId: 7 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(restoreWebsiteRevision).not.toHaveBeenCalled();
   });
 });
 

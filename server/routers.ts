@@ -12,6 +12,8 @@ import {
   getProjectById,
   getProjectsByUser,
   insertCompetitorUrls,
+  listWebsiteRevisions,
+  restoreWebsiteRevision,
   saveBrandAssetsToUser,
   updateCompetitorUrlScraped,
   updateGeneratedWebsiteHtml,
@@ -303,10 +305,36 @@ export const appRouter = router({
         await upsertGeneratedWebsite(
           input.projectId,
           result.htmlContent,
-          result.configJson
+          result.configJson,
+          "chat_revision"
         );
 
         return { reply: result.reply, htmlContent: result.htmlContent };
+      }),
+
+    /** P1-03: gesicherte Vorversionen der Website (neueste zuerst). */
+    revisions: protectedProcedure
+      .input(z.object({ projectId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const project = await getProjectById(input.projectId);
+        if (!project || project.userId !== ctx.user.id) {
+          throw new TRPCError({ code: "NOT_FOUND" });
+        }
+        return listWebsiteRevisions(input.projectId);
+      }),
+
+    restoreRevision: protectedProcedure
+      .input(z.object({ projectId: z.number(), revisionId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const project = await getProjectById(input.projectId);
+        if (!project || project.userId !== ctx.user.id) {
+          throw new TRPCError({ code: "NOT_FOUND" });
+        }
+        const restored = await restoreWebsiteRevision(input.projectId, input.revisionId);
+        if (!restored) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Version nicht gefunden." });
+        }
+        return { htmlContent: restored.htmlContent };
       }),
   }),
 });
