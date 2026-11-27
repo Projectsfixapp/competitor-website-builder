@@ -5,6 +5,9 @@ import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { appRouter, registerAnalysisRoute } from "../routers";
 import { createContext } from "./context";
+import { registerDownloadRoute } from "../commerce/download";
+import { registerStripeWebhook } from "../commerce/webhook";
+import { registerPreviewRoute } from "../preview/gateway";
 import { serveStatic, setupVite } from "./vite";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -29,6 +32,11 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  // Stripe-Webhook braucht den unveränderten Raw Body -> VOR dem JSON-Parser registrieren.
+  registerStripeWebhook(app);
+  // Preview-Gateway (token-gebunden, ohne Cookies) und gesperrter Download (Entitlement-Prüfung)
+  registerPreviewRoute(app);
+  registerDownloadRoute(app);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
