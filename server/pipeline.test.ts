@@ -400,7 +400,9 @@ describe("generateWebsite image sourcing", () => {
 
     expect(generateImageWithGeminiMock).toHaveBeenCalledTimes(2); // hero + supporting image
     const systemPrompt = callLLMMock.mock.calls[0]![0].messages[0].content as string;
-    expect(systemPrompt).toContain("data:image/png;base64,AAAA");
+    // P1-04: nur Platzhalter im Prompt, nie die Base64-Daten
+    expect(systemPrompt).toContain("__INLINE_IMAGE_0__");
+    expect(systemPrompt).not.toContain("base64,AAAA");
   });
 
   it("falls back to a photo-free, CSS-only instruction when Gemini also fails", async () => {

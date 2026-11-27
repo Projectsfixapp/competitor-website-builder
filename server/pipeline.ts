@@ -6,6 +6,7 @@
 import JSON5 from "json5";
 import { DEFAULT_ACCENT_COLORS, DEFAULT_BACKGROUND_HEX } from "@shared/const";
 import { generateImageWithGemini } from "./geminiImages";
+import { InlineImageStash } from "./inlineImages";
 import { callLLM, isLLMTruncatedError, type LLMProvider } from "./llmAdapter";
 import type { OwnSiteContent, ScrapedImage, ScrapedPage } from "./scraper";
 
@@ -421,6 +422,9 @@ export async function generateWebsite(
   const context = pages[0]?.title ?? insights.targetAudience;
   const availableImages =
     theme.images.length > 0 ? theme.images : await generateFallbackImages(context, insights.toneOfVoice);
+  // P1-04: KI-Ersatzbilder sind data:-URLs (MB-groß) — im Prompt nur Platzhalter, danach wieder einsetzen.
+  const imageStash = new InlineImageStash();
+  const promptImages = availableImages.map((url) => imageStash.tokenFor(url));
   const rankingSummary = insights.scores
     .map(
       (s) =>
@@ -446,7 +450,7 @@ ${rankingSummary}
     : "";
   const imageRule =
     availableImages.length > 0
-      ? `- Bilder: Verwende AUSSCHLIESSLICH diese ${availableImages.length} echten Bild-URLs für inhaltliche Fotos (Hero, Galerie, Team etc.) — erfinde KEINE eigenen Bild-URLs (auch keine Unsplash-Links, diese existieren nicht und führen zu kaputten Bildern):\n  ${availableImages.join("\n  ")}`
+      ? `- Bilder: Verwende AUSSCHLIESSLICH diese ${promptImages.length} Bild-URLs bzw. Platzhalter für inhaltliche Fotos (Hero, Galerie, Team etc.), exakt so geschrieben wie hier angegeben — erfinde KEINE eigenen Bild-URLs (auch keine Unsplash-Links, diese existieren nicht und führen zu kaputten Bildern):\n  ${promptImages.join("\n  ")}`
       : "- Bilder: Es liegen keine echten Fotos vor — verwende stattdessen bewusst Farbflächen, Verläufe in den Akzentfarben und Inline-SVG-Illustrationen statt Fotos. Erfinde KEINE Bild-URLs (auch keine Unsplash-Links), diese wären kaputt.";
 
   const hasOwnSiteContent =
@@ -524,7 +528,7 @@ Wichtig:
     ],
   });
 
-  const htmlContent = htmlContent_raw;
+  const htmlContent = imageStash.restore(htmlContent_raw);
 
   // Validierung: Muss ein vollständiges HTML-Dokument sein. Abgeschnittene oder fragmentarische
   // Ausgaben werden abgelehnt statt eingepackt — sonst landet eine halbe, weiße Seite beim Kunden.
@@ -611,6 +615,10 @@ export async function reviseWebsiteViaChat(
     ? `\n\nDer Nutzer hat ein Bild hochgeladen. Verwende GENAU diesen Platzhalter-String als img-src (oder background-image-URL) an der Stelle, die der Nutzer meint — ersetze ihn NICHT durch eine andere URL, er wird automatisch durch das echte Bild ersetzt: ${UPLOADED_IMAGE_TOKEN}`
     : "";
 
+  // P1-04: bereits eingebettete Bilder (data:-URLs) nicht erneut an das Modell schicken.
+  const imageStash = new InlineImageStash();
+  const promptHtml = imageStash.stashIn(currentHtml);
+
   let raw: string;
   try {
     raw = await callLLM({
@@ -633,7 +641,7 @@ ${REVISION_DELIMITER}
       },
       {
         role: "user",
-        content: `Aktuelles HTML:\n\n${currentHtml}\n\nÄnderungswunsch: ${message}${imageInstruction}`,
+        content: `Aktuelles HTML:\n\n${promptHtml}\n\nÄnderungswunsch: ${message}${imageInstruction}`,
       },
     ],
     });
@@ -663,8 +671,11 @@ ${REVISION_DELIMITER}
     // Malformed or truncated output — keep the working previous version rather than store broken HTML.
     htmlContent = currentHtml;
     reply = "Die Änderung konnte nicht sauber angewendet werden. Bitte versuche es mit einer anderen Formulierung.";
-  } else if (attachedImage) {
-    htmlContent = htmlContent.split(UPLOADED_IMAGE_TOKEN).join(attachedImage.dataUrl);
+  } else {
+    htmlContent = imageStash.restore(htmlContent);
+    if (attachedImage) {
+      htmlContent = htmlContent.split(UPLOADED_IMAGE_TOKEN).join(attachedImage.dataUrl);
+    }
   }
 
   return { reply, htmlContent, configJson: extractConfigJson(htmlContent) };
