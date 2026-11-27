@@ -4,6 +4,7 @@ import { BACKGROUND_PRESETS, HEX_COLOR_PATTERN, ONE_YEAR_MS } from "@shared/cons
 import { validateUrlShape } from "./_core/ssrf";
 import {
   claimAnonymousProjects,
+  claimProjectForAnalysis,
   createProject,
   deleteProject,
   getAnalysisResult,
@@ -380,6 +381,16 @@ export async function handleAnalyzeRequest(
       : project.userId === null && project.anonymousId === anonymousId);
   if (!project || !owns) {
     res.status(404).json({ error: "Project not found" });
+    return;
+  }
+
+  // P1-05: ein Lauf je Projekt. Läuft bereits / ist fertig -> 409, kein Scraping, kein LLM-Aufruf.
+  const claimed = await claimProjectForAnalysis(projectId);
+  if (!claimed) {
+    res.status(409).json({
+      error: "Analyse läuft bereits oder ist abgeschlossen.",
+      status: project.status,
+    });
     return;
   }
 

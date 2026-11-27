@@ -13,8 +13,9 @@ Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
   - [x] `SECURITY.md`, `OPERATIONS.md`
   - [x] Stack-Entscheidung D-005 (Default, Bestätigung Gate G0) · Provider D-006
   - [x] `.gitignore`: `!docs/build/` (vorher war ganz docs/build/ ignoriert)
-- **Phase 1:** P1-01 ✓, P1-02 ✓ (Tests 125/125, tsc 0, Positivkontrolle: 17/17 neue Tests rot gegen alten Code). P1-03 teilweise.
-- **Nächste Aufgabe:** P1-03 (Vorversion in DB sichern), P1-04 (Base64 aus Prompts), P1-05 (Statusguard /api/analyze), dann P1-06 ff.
+- **Phase 1:** P1-01 ✓ · P1-02 ✓ · P1-03 ✓ (Revisionen, Migration 0008) · P1-04 ✓ (keine Base64 im Prompt) · P1-05 ✓ (atomarer Start-Claim, 409). Tests 142/142, tsc 0; jede neue Testgruppe mit Positivkontrolle rot gegen alten Code.
+- **Offen aus P1-01..05:** MySQL-Integrationstest für Revisionen und Claim (kein Docker lokal → Server 2); Client-Meldung bei 409 präzisieren.
+- **Nächste Aufgabe:** P1-06 ff. (Mandanten-Datenmodell, Evidence Store, Job-Tabelle) laut `TASKS.md`.
 
 ## Blocker
 - Keine Keys/Verträge für SEO-/GEO-Provider verifiziert (wartet auf `PROVIDER_MATRIX.md`).

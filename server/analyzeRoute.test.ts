@@ -48,6 +48,7 @@ const dbMock = vi.hoisted(() => ({
   updateProjectOwnSiteData: vi.fn().mockResolvedValue(undefined),
   upsertAnalysisResult: vi.fn().mockResolvedValue(undefined),
   upsertGeneratedWebsite: vi.fn().mockResolvedValue(undefined),
+  claimProjectForAnalysis: vi.fn().mockResolvedValue(true),
 }));
 vi.mock("./db", async () => {
   const actual = await vi.importActual<typeof import("./db")>("./db");
@@ -343,5 +344,53 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
     const events = getEvents();
     expect(events.at(-1)).toMatchObject({ event: "error" });
     expect(dbMock.upsertGeneratedWebsite).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleAnalyzeRequest – Statusguard (P1-05)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authMock.authenticateRequest.mockResolvedValue({ id: 42 });
+    dbMock.getProjectById.mockResolvedValue(BASE_PROJECT);
+    dbMock.getCompetitorUrlsByProject.mockResolvedValue([]);
+  });
+
+  it("antwortet 409 ohne Scraping/LLM, wenn das Projekt nicht startbar ist (läuft/fertig)", async () => {
+    dbMock.claimProjectForAnalysis.mockResolvedValueOnce(false);
+    const { req, res, statusCalls, jsonCalls } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+
+    expect(statusCalls).toEqual([409]);
+    expect(jsonCalls[0]).toMatchObject({ error: expect.stringContaining("läuft bereits") });
+    expect(scrapePageMock).not.toHaveBeenCalled();
+    expect(scrapeOwnSiteMock).not.toHaveBeenCalled();
+    expect(analyzeCompetitorsMock).not.toHaveBeenCalled();
+    expect(generateWebsiteMock).not.toHaveBeenCalled();
+    expect(res.flushHeaders).not.toHaveBeenCalled(); // kein SSE-Stream geöffnet
+  });
+
+  it("zwei parallele Aufrufe: nur der Gewinner des Claims startet die Pipeline", async () => {
+    let claimed = false;
+    dbMock.claimProjectForAnalysis.mockImplementation(async () => {
+      if (claimed) return false;
+      claimed = true;
+      return true;
+    });
+    analyzeCompetitorsMock.mockResolvedValue(BASE_INSIGHTS);
+    const a = createMockReqRes();
+    const b = createMockReqRes();
+    await Promise.all([handleAnalyzeRequest(a.req, a.res), handleAnalyzeRequest(b.req, b.res)]);
+
+    const conflicts = [...a.statusCalls, ...b.statusCalls].filter((c) => c === 409);
+    expect(conflicts).toHaveLength(1);
+    expect(dbMock.claimProjectForAnalysis).toHaveBeenCalledTimes(2);
+  });
+
+  it("fremdes Projekt: 404 vor dem Claim (kein Statuswechsel fremder Projekte)", async () => {
+    dbMock.getProjectById.mockResolvedValue({ ...BASE_PROJECT, userId: 999 });
+    const { req, res, statusCalls } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+    expect(statusCalls).toEqual([404]);
+    expect(dbMock.claimProjectForAnalysis).not.toHaveBeenCalled();
   });
 });

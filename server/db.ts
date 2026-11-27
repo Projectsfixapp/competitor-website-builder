@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser,
@@ -174,6 +174,34 @@ export async function updateProjectOwnSiteData(
   const db = await getDb();
   if (!db) return;
   await db.update(projects).set({ ownSiteData }).where(eq(projects.id, id));
+}
+
+/** Laufende Jobs, die länger als diese Frist nicht vorangekommen sind, gelten als verwaist (Absturz/Neustart). */
+export const STALE_ANALYSIS_MINUTES = 15;
+
+/**
+ * P1-05: Atomarer Start-Claim. Genau ein Aufruf gewinnt — per bedingtem UPDATE, kein Lesen-dann-Schreiben.
+ * Startbar: `pending`, `error` (Erneut versuchen) oder ein verwaister laufender Job. `done` nie.
+ */
+export async function claimProjectForAnalysis(id: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const result = await db
+    .update(projects)
+    .set({ status: "scraping", errorMessage: null })
+    .where(
+      and(
+        eq(projects.id, id),
+        or(
+          inArray(projects.status, ["pending", "error"]),
+          and(
+            inArray(projects.status, ["scraping", "analyzing", "generating"]),
+            lt(projects.updatedAt, sql`NOW() - INTERVAL ${sql.raw(String(STALE_ANALYSIS_MINUTES))} MINUTE`)
+          )
+        )
+      )
+    );
+  return (result[0] as { affectedRows?: number }).affectedRows === 1;
 }
 
 export async function updateProjectStatus(
