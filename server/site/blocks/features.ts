@@ -18,7 +18,7 @@ export function renderFeatures(b: BlockOf<"features">, ctx: BlockCtx): string {
       <h2 id="${ctx.headingId}" class="section__title">${escapeHtml(b.heading)}</h2>
       ${b.intro ? `<p class="lead section__intro">${escapeHtml(b.intro)}</p>` : ""}
     </div>
-    <ul class="grid grid--cards" role="list">${cards}</ul>
+    <ul class="grid grid--cards${b.items.length === 4 ? " grid--cards-2" : ""}" role="list">${cards}</ul>
   </div>
 </section>`;
 }

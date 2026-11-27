@@ -133,6 +133,9 @@ html:not(.js) .nav__cta{margin-top:0}
 /* Karten */
 .grid{list-style:none;display:grid;gap:clamp(16px,2vw,26px)}
 .grid--cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+/* 4 Karten: 2x2 statt 3+1 (keine verwaiste Einzelkarte) */
+@media (min-width:760px){.grid--cards-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:960px){.grid--cards:not(.grid--cards-2){grid-template-columns:repeat(3,minmax(0,1fr))}}
 .grid--quotes{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 .card{padding:clamp(24px,2.6vw,36px);background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius);transition:translate .35s var(--ease),box-shadow .35s var(--ease)}
 .card:hover{translate:0 -4px;box-shadow:var(--shadow-md)}
