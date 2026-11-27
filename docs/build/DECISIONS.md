@@ -57,3 +57,11 @@ Format: ID · Datum · Entscheidung · Begründung · Status (entschieden / Vors
 - Preise nie im Code: Stripe-Price-IDs aus Env, Beträge per Stripe-Abruf. Ohne Keys: „Zahlung nicht verbunden".
 - Auslieferung an Dennis: Link auf laufende Testinstanz (Server 2) + Zugang per Mail, nicht der Quellcode als Anhang.
 - **Status:** Default, Bestätigung offen
+
+## D-009 · 27.11.2026 · Bezahlmodell technisch (Strang B, Merge d77cef3)
+- Preview voll klickbar, iframe `sandbox="allow-scripts"` ohne `allow-same-origin` (opake Origin, kein Zugriff auf App-Cookies), Zugriff per HMAC-Token im Pfad (30 min).
+- Rechte (`download` | `care`) entstehen nur durch verifizierte Stripe-Webhooks (Signatur, event.id-Dedup, Metadaten gegen DB), nie durch den Redirect. Download liefert exakt den gekauften Build (Hash).
+- `projects.get`, `reviseViaChat`, `restoreRevision` liefern Roh-HTML nur mit Download-Recht.
+- Live-Schlüssel werden ohne `STRIPE_ALLOW_LIVE=true` abgelehnt.
+- Umkehr „Betreuung inkl. Download": nur `OFFER_TO_KIND` + Download-Prüfung ändern, kein Schema.
+- **Offen:** echte Stripe-Testkeys, MySQL-Lauf der Migration 0009, Browser-Test der Sandbox, Rennfall refund-vor-completed, AGB/Widerruf (Anwalt).

@@ -107,3 +107,5 @@ temp/
 *.sqlite
 *.sqlite3
 
+# Claude-Code-Worktrees/lokale Einstellungen
+.claude/
