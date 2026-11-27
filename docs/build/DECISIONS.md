@@ -45,3 +45,15 @@ Format: ID · Datum · Entscheidung · Begründung · Status (entschieden / Vors
 - Google AI Overviews nur über DataForSEO (keine offizielle API); Microsoft Copilot: keine API gefunden → `nicht verfügbar`.
 - Modellnamen/Preise vor jeder Integration erneut gegen offizielle Doku prüfen (Recherche teils `nicht verifiziert`).
 - **Status:** Vorschlag, Keys/Verträge fehlen
+
+## D-007 · 27.11.2026 · Abnahmekriterium „Tool fertig" (Dennis)
+- **Wortlaut:** „wenn als Ergebnis eine Website wie die von limpact-hub.de rauskommt, die alle SEO- und GEO-Anforderungen erfüllt, dann ist das Tool fertig. Die fertige Seite muss voll umfänglich klickbar sein und die Animation muss funktionieren. Darf für den Kunden nicht runterladbar sein, erst nach Bezahlen — entweder mit Betreuung oder zum Einmalpreis mit Download." Danach: fertiges Tool per Mail an Dennis.
+- **Umsetzung:** Qualität kommt aus deterministischem Compiler + Bausteinbibliothek (§7.1), KI liefert nur `SiteModel` (Vertrag `shared/siteModel.ts`, Commit 4b89021).
+- **Ehrliche Grenze:** Was der Browser anzeigt, ist technisch nie vollständig kopiergeschützt. Zugesichert wird: vor Zahlung kein HTML/ZIP über APIs, Preview nur über signierte Kurzzeit-Links, noindex, Wasserzeichen, kein Export.
+- **Status:** entschieden
+
+## D-008 · 27.11.2026 · Angebote (Default, umkehrbar — Rückfrage am Ende)
+- Einmalpreis = Download-ZIP des exakt gekauften Builds. Betreuung (Abo) = gehostet + im Tool änderbar, **ohne** Download.
+- Preise nie im Code: Stripe-Price-IDs aus Env, Beträge per Stripe-Abruf. Ohne Keys: „Zahlung nicht verbunden".
+- Auslieferung an Dennis: Link auf laufende Testinstanz (Server 2) + Zugang per Mail, nicht der Quellcode als Anhang.
+- **Status:** Default, Bestätigung offen

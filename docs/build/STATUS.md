@@ -15,7 +15,9 @@ Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
   - [x] `.gitignore`: `!docs/build/` (vorher war ganz docs/build/ ignoriert)
 - **Phase 1:** P1-01 ✓ · P1-02 ✓ · P1-03 ✓ (Revisionen, Migration 0008) · P1-04 ✓ (keine Base64 im Prompt) · P1-05 ✓ (atomarer Start-Claim, 409). Tests 142/142, tsc 0; jede neue Testgruppe mit Positivkontrolle rot gegen alten Code.
 - **Offen aus P1-01..05:** MySQL-Integrationstest für Revisionen und Claim (kein Docker lokal → Server 2); Client-Meldung bei 409 präzisieren.
-- **Nächste Aufgabe:** P1-06 ff. (Mandanten-Datenmodell, Evidence Store, Job-Tabelle) laut `TASKS.md`.
+- **Neu priorisiert (D-007):** vertikaler Slice bis Dennis' Abnahme: SiteModel → Compiler (mehrseitig, LIMpact-Qualität, Animation, SEO/GEO) → geschützte Preview → Stripe (Einmal+Download / Betreuung) → Testinstanz S2 → Mail.
+- **Läuft:** Subagent A `server/site/**` (Compiler, Bausteine, Animation, SEO/GEO, Claim-Validator, Content-Generator); Subagent B (site_builds, Preview-Gateway, Stripe, Entitlements, Download, Client). Beide in eigenen Worktrees, Merge + Pipeline-Anschluss durch Integrator.
+- **Danach:** P1-06 ff. (Mandanten, Evidence Store, Job-Tabelle).
 
 ## Blocker
 - Keine Keys/Verträge für SEO-/GEO-Provider verifiziert (wartet auf `PROVIDER_MATRIX.md`).
