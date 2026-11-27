@@ -14,6 +14,9 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export interface BuildFromAnalysisInput {
   projectName: string;
+  /** Vom Kunden hochgeladen (haben Vorrang). */
+  uploadedLogoUrl?: string | null;
+  uploadedImageUrls?: string[] | null;
   ownSiteUrl: string | null;
   ownSite: OwnSiteContent | null;
   insights: CompetitorInsights;
@@ -39,14 +42,18 @@ export function brandColorsFromTheme(theme: ResolvedTheme) {
   };
 }
 
-/** Nur https-Bilder gehen ins Modell (data:-URLs nie in Prompts, P1-04). */
-export function usableImageUrls(theme: ResolvedTheme): string[] {
-  return Array.from(new Set(theme.images.filter((u) => /^https:\/\//i.test(u)))).slice(0, 12);
+/**
+ * Bilder NUR aus eigener Quelle: Upload, dann eigene Website. Nie Fotos von Wettbewerbern
+ * (Urheberrecht, GEO_RULES 15). Nur https (data:-URLs nie in Prompts, P1-04).
+ */
+export function usableImageUrls(uploaded: string[] | null | undefined, ownSiteImages: string[] | null | undefined): string[] {
+  return Array.from(new Set([...(uploaded ?? []), ...(ownSiteImages ?? [])].filter((u) => /^https:\/\//i.test(u)))).slice(0, 12);
 }
 
 export async function buildSiteFromAnalysis(input: BuildFromAnalysisInput): Promise<BuildFromAnalysisResult> {
-  const brandName = input.ownSite?.title?.trim() || input.projectName;
-  const logoUrl = input.theme.logoUrl && /^https:\/\//i.test(input.theme.logoUrl) ? input.theme.logoUrl : null;
+  const brandName = input.ownSite?.brandName?.trim() || input.projectName;
+  const logoCandidate = input.uploadedLogoUrl || input.ownSite?.logoUrl || null;
+  const logoUrl = logoCandidate && /^https:\/\//i.test(logoCandidate) ? logoCandidate : null;
 
   const generation = await generateSiteModel(
     {
@@ -58,7 +65,7 @@ export async function buildSiteFromAnalysis(input: BuildFromAnalysisInput): Prom
         colors: brandColorsFromTheme(input.theme),
         logo: logoUrl ? { src: logoUrl, alt: `Logo ${brandName}`.slice(0, 200) } : null,
       },
-      imageUrls: usableImageUrls(input.theme),
+      imageUrls: usableImageUrls(input.uploadedImageUrls, input.ownSite?.images),
       siteUrl: null,
     },
     input.provider

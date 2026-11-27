@@ -541,6 +541,8 @@ export async function handleAnalyzeRequest(
     // D-007: KI liefert nur das SiteModel, der Compiler baut die mehrseitige Website.
     const site = await buildSiteFromAnalysis({
       projectName: project.name,
+      uploadedLogoUrl: project.uploadedLogoUrl ?? null,
+      uploadedImageUrls: project.uploadedImageUrls ?? null,
       ownSiteUrl: project.ownSiteUrl ?? null,
       ownSite: ownSiteContent,
       insights,

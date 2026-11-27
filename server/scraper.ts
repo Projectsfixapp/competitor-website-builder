@@ -174,20 +174,86 @@ function extractBrandColors($: cheerio.CheerioAPI): string[] {
 }
 
 /** Best-guess logo: an image inside header/nav/home-link, falling back to alt text containing "logo". */
+/** Symbole, Social-/Zahlungs-Icons, Badges, Platzhalter: nie Logo, nie Inhaltsbild. */
+const ICON_LIKE = /(^|[\/_.-])(icons?|ic|social|facebook|fb|instagram|insta|twitter|x-logo|linkedin|pinterest|youtube|tiktok|whatsapp|telegram|xing|payment|paypal|visa|mastercard|amex|klarna|sofort|giropay|apple-?pay|google-?pay|trustpilot|trusted-?shops|badge|sprite|placeholder|loader|spinner|flag|arrow|chevron|close|cart|search|menu)([\/_.-]|$)/i;
+
+export function isIconLike(url: string, alt = ""): boolean {
+  let path = url;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    // relative/ungültig: ganzen String prüfen
+  }
+  return ICON_LIKE.test(path) || /\.svg($|\?)/i.test(path) || /^(icon|symbol)\b/i.test(alt.trim());
+}
+
+function absolutize(src: string | undefined, baseUrl: string): string | null {
+  if (!src) return null;
+  try {
+    const u = new URL(src, baseUrl).toString();
+    return u.startsWith("http") ? u : null;
+  } catch {
+    return null;
+  }
+}
+
 function detectLogoUrl($: cheerio.CheerioAPI, baseUrl: string, images: ScrapedImage[]): string | null {
+  // 1) explizit als Logo markiert (src, alt, class, Elternlink zur Startseite)
   let candidate: string | null = null;
-  $("header img, nav img, a[href='/'] img, a[href='#'] img").each((_, el) => {
+  $("img").each((_, el) => {
     if (candidate) return;
-    const src = $(el).attr("src") ?? $(el).attr("data-src");
-    if (!src) return;
-    try {
-      candidate = new URL(src, baseUrl).toString();
-    } catch {
-      // invalid src — keep looking
+    const $el = $(el);
+    const src = $el.attr("src") ?? $el.attr("data-src");
+    const hint = `${src ?? ""} ${$el.attr("alt") ?? ""} ${$el.attr("class") ?? ""} ${$el.parent().attr("class") ?? ""}`;
+    if (!/logo/i.test(hint)) return;
+    const abs = absolutize(src, baseUrl);
+    if (abs && !/(facebook|instagram|twitter|linkedin|pinterest|youtube|tiktok|whatsapp|payment|paypal|trustpilot)/i.test(abs)) {
+      candidate = abs;
     }
   });
   if (candidate) return candidate;
-  return images.find((img) => /logo/i.test(img.alt))?.url ?? null;
+  // 2) Organization-Logo aus JSON-LD
+  $('script[type="application/ld+json"]').each((_, el) => {
+    if (candidate) return;
+    const text = $(el).contents().text();
+    const m = text.match(/"logo"\s*:\s*(?:\{[^}]*"url"\s*:\s*)?"([^"]+)"/);
+    if (m) candidate = absolutize(m[1], baseUrl);
+  });
+  if (candidate) return candidate;
+  // 3) erstes nicht-iconartiges Bild in Header/Startseiten-Link
+  $("header img, a[href='/'] img").each((_, el) => {
+    if (candidate) return;
+    const abs = absolutize($(el).attr("src") ?? $(el).attr("data-src"), baseUrl);
+    if (abs && !isIconLike(abs, $(el).attr("alt") ?? "")) candidate = abs;
+  });
+  if (candidate) return candidate;
+  return images.find((img) => /logo/i.test(img.alt) && !isIconLike(img.url, img.alt))?.url ?? null;
+}
+
+/**
+ * Markenname aus <title> + Domain: „Bio-Duftkerzen mit Spruch | geilstekerze.de" → „geilstekerze".
+ * Bevorzugt das Titelsegment, das zum Hostnamen passt; sonst das kürzeste sinnvolle Segment.
+ */
+export function deriveBrandName(title: string, url: string | null): string {
+  let hostBase = "";
+  try {
+    hostBase = url ? new URL(url).hostname.replace(/^www\./, "").split(".")[0]! : "";
+  } catch {
+    hostBase = "";
+  }
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]/g, "");
+  const segments = title
+    .split(/\s[|–—·:-]\s|\s\|\s?|\|/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 1);
+  if (hostBase) {
+    const match = segments.find((s) => norm(s).includes(norm(hostBase)) || norm(hostBase).includes(norm(s)));
+    if (match) return match.replace(/\.(de|com|at|ch|net|org|eu|shop)$/i, "").slice(0, 60);
+  }
+  const short = segments.filter((s) => s.length <= 40).sort((a, b) => a.length - b.length)[0];
+  if (short) return short;
+  if (hostBase) return hostBase;
+  return title.slice(0, 60) || "Unternehmen";
 }
 
 function dedupeImages(images: ScrapedImage[]): ScrapedImage[] {
@@ -408,6 +474,10 @@ export async function scrapePage(url: string): Promise<ScrapedPage> {
 
 export interface OwnSiteContent {
   title: string;
+  /** Aus Titel + Domain abgeleiteter Markenname (z. B. „geilstekerze"). */
+  brandName?: string;
+  /** Inhaltsbilder der EIGENEN Website (https, ohne Logo/Icons). Nie Bilder von Wettbewerbern. */
+  images?: string[];
   logoUrl: string | null;
   brandColors: string[];
   aboutText: string | null;
@@ -531,8 +601,20 @@ export async function scrapeOwnSite(url: string): Promise<OwnSiteContent> {
   const servicesPage = (servicesUrl && subpages.get(servicesUrl)) || null;
   const contactPage = (contactUrl && subpages.get(contactUrl)) || home;
 
+  const ownImages: string[] = [];
+  for (const page of [home, ...Array.from(subpages.values())]) {
+    for (const img of page.images) {
+      if (ownImages.length >= 12) break;
+      if (img.url === home.logoUrl || !img.url.startsWith("https://") || isIconLike(img.url, img.alt)) continue;
+      if ((img.width !== null && img.width < 200) || (img.height !== null && img.height < 150)) continue;
+      if (!ownImages.includes(img.url)) ownImages.push(img.url);
+    }
+  }
+
   return {
     title: home.title,
+    brandName: deriveBrandName(home.title, home.url),
+    images: ownImages,
     logoUrl: home.logoUrl,
     brandColors: home.brandColors,
     aboutText: summarizeParagraphs(aboutPage),

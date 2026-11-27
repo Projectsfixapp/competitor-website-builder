@@ -87,7 +87,7 @@ main:focus{outline:none}
 .nav-toggle[aria-expanded="true"] .nav-toggle__bars::before{transform:translateY(6px) rotate(45deg)}
 .nav-toggle[aria-expanded="true"] .nav-toggle__bars::after{transform:translateY(-6px) rotate(-45deg)}
 .nav__list{list-style:none;display:flex;flex-direction:column;gap:2px}
-.nav__link{display:block;padding:.75rem 1rem;border-radius:12px;color:var(--text);font-weight:560;text-decoration:none}
+.nav__link{display:block;padding:.75rem 1rem;border-radius:12px;color:var(--text);font-weight:560;text-decoration:none;white-space:nowrap}
 .nav__link:hover{background:var(--surface-2);text-decoration:none}
 .nav__link[aria-current="page"]{color:var(--link);background:var(--surface)}
 .nav__cta{margin-top:.75rem}
@@ -98,7 +98,7 @@ html:not(.js) .header__bar{flex-wrap:wrap;padding-block:10px}
 html:not(.js) .nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
 html:not(.js) .nav__list{flex-direction:row;flex-wrap:wrap}
 html:not(.js) .nav__cta{margin-top:0}
-@media (min-width:960px){
+@media (min-width:1180px){
   .nav-toggle{display:none!important}
   html.js .nav,html:not(.js) .nav{display:flex!important;position:static;align-items:center;gap:.5rem;padding:0;border:0;box-shadow:none;background:transparent;width:auto}
   .nav__list{flex-direction:row;gap:2px}
