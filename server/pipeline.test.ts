@@ -2,7 +2,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { ScrapedImage, ScrapedPage } from "./scraper";
 
 const callLLMMock = vi.fn();
-vi.mock("./llmAdapter", () => ({
+vi.mock("./llmAdapter", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./llmAdapter")>()),
   callLLM: (...args: unknown[]) => callLLMMock(...args),
 }));
 

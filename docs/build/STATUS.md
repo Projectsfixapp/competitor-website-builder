@@ -13,7 +13,8 @@ Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
   - [x] `SECURITY.md`, `OPERATIONS.md`
   - [x] Stack-Entscheidung D-005 (Default, Bestätigung Gate G0) · Provider D-006
   - [x] `.gitignore`: `!docs/build/` (vorher war ganz docs/build/ ignoriert)
-- **Nächste Aufgabe:** Phase 1, P1-01 (Token-Limit) und P1-02 (Pflicht-Stat-Boxen/Testimonials), dann P1-03..P1-05.
+- **Phase 1:** P1-01 ✓, P1-02 ✓ (Tests 125/125, tsc 0, Positivkontrolle: 17/17 neue Tests rot gegen alten Code). P1-03 teilweise.
+- **Nächste Aufgabe:** P1-03 (Vorversion in DB sichern), P1-04 (Base64 aus Prompts), P1-05 (Statusguard /api/analyze), dann P1-06 ff.
 
 ## Blocker
 - Keine Keys/Verträge für SEO-/GEO-Provider verifiziert (wartet auf `PROVIDER_MATRIX.md`).

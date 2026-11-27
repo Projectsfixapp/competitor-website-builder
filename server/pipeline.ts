@@ -6,7 +6,7 @@
 import JSON5 from "json5";
 import { DEFAULT_ACCENT_COLORS, DEFAULT_BACKGROUND_HEX } from "@shared/const";
 import { generateImageWithGemini } from "./geminiImages";
-import { callLLM, type LLMProvider } from "./llmAdapter";
+import { callLLM, isLLMTruncatedError, type LLMProvider } from "./llmAdapter";
 import type { OwnSiteContent, ScrapedImage, ScrapedPage } from "./scraper";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -401,6 +401,16 @@ async function generateFallbackImages(context: string, tone: string): Promise<st
 
 // ─── Website Generator ────────────────────────────────────────────────────────
 
+/** Token-Obergrenze für vollständige HTML-Dokumente (8192 schnitt Seiten mitten im CSS ab). */
+export const GENERATION_MAX_TOKENS = 32000;
+
+/** Vollständig = beginnt als HTML-Dokument und endet mit </html>. Erkennt auch abgeschnittene Ausgaben. */
+export function isCompleteHtmlDocument(html: string): boolean {
+  const trimmed = html.trim();
+  const hasStart = /<!DOCTYPE html/i.test(trimmed) || /<html[\s>]/i.test(trimmed);
+  return hasStart && /<\/html>$/i.test(trimmed);
+}
+
 export async function generateWebsite(
   insights: CompetitorInsights,
   pages: ScrapedPage[],
@@ -452,6 +462,7 @@ ${ownSiteContent!.aboutText ? `Über uns / Wer wir sind:\n${ownSiteContent!.abou
   const htmlContent_raw = await callLLM({
     provider,
     responseFormat: "text",
+    maxTokens: GENERATION_MAX_TOKENS,
     messages: [
       {
         role: "system",
@@ -480,16 +491,21 @@ TECHNISCHE ANFORDERUNGEN:
 - FAQ-Akkordeon mit JS
 - Alle Buttons und Links klickbar (href="#section")
 
-SEITENSTRUKTUR (PFLICHT):
+KEINE ERFUNDENEN FAKTEN (ABSOLUT VERBINDLICH):
+- Erfinde NIEMALS Kundenstimmen, Testimonials, Bewertungen, Sterne, Kundennamen, Referenzen, Auszeichnungen, Zertifikate, Partnerlogos oder Presseerwähnungen.
+- Erfinde NIEMALS Kennzahlen wie Jahre Erfahrung, Anzahl Projekte/Kunden, Zufriedenheitsquoten, Gründungsjahr oder Mitarbeiterzahl.
+- Konkrete Zahlen, Preise und Unternehmensdaten nur, wenn sie wörtlich in den ECHTEN INHALTEN DES KUNDEN stehen. Sonst weglassen.
+- Lieber eine Sektion weglassen als sie mit Annahmen füllen.
+
+SEITENSTRUKTUR:
 1. Sticky Navigation mit Logo + Links + CTA-Button
 2. Hero Section: Großer Headline, Subheadline, 2 CTAs, Hintergrundbild
-3. Social Proof: Logos oder Zahlen (3 Stat-Boxen)
-4. Features/Benefits: 3-Spalten-Grid mit Icons und Texten
-5. Über uns / Warum wir: Asymmetrisches Layout mit Bild
-6. Testimonials: 3 Karten
-7. FAQ: Akkordeon mit 4 Fragen
-8. CTA-Banner: Volle Breite, Kontrastfarbe
-9. Footer: Links, Kontakt, Copyright`,
+3. Features/Benefits: 3-Spalten-Grid mit Icons und Texten (Leistungen des Kunden, keine erfundenen Zahlen)
+4. Über uns / Warum wir: Asymmetrisches Layout mit Bild
+5. FAQ: Akkordeon mit 4 Fragen
+6. CTA-Banner: Volle Breite, Kontrastfarbe
+7. Footer: Links, Kontakt, Copyright
+Keine Testimonial-, Bewertungs- oder Kennzahlen-Sektion — dafür liegen keine belegten Daten vor.`,
       },
       {
         role: "user",
@@ -508,12 +524,12 @@ Wichtig:
     ],
   });
 
-  let htmlContent = htmlContent_raw;
+  const htmlContent = htmlContent_raw;
 
-  // Validierung: Muss ein vollständiges HTML-Dokument sein
-  if (!htmlContent.includes("<!DOCTYPE") && !htmlContent.includes("<html")) {
-    console.error("[Pipeline] Generated content is not valid HTML, wrapping");
-    htmlContent = `<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><title>Generierte Website</title></head><body>${htmlContent}</body></html>`;
+  // Validierung: Muss ein vollständiges HTML-Dokument sein. Abgeschnittene oder fragmentarische
+  // Ausgaben werden abgelehnt statt eingepackt — sonst landet eine halbe, weiße Seite beim Kunden.
+  if (!isCompleteHtmlDocument(htmlContent)) {
+    throw new Error("Die generierte Website ist unvollständig (kein vollständiges HTML-Dokument). Bitte erneut generieren.");
   }
 
   const configJson = extractConfigJson(htmlContent);
@@ -595,9 +611,12 @@ export async function reviseWebsiteViaChat(
     ? `\n\nDer Nutzer hat ein Bild hochgeladen. Verwende GENAU diesen Platzhalter-String als img-src (oder background-image-URL) an der Stelle, die der Nutzer meint — ersetze ihn NICHT durch eine andere URL, er wird automatisch durch das echte Bild ersetzt: ${UPLOADED_IMAGE_TOKEN}`
     : "";
 
-  const raw = await callLLM({
+  let raw: string;
+  try {
+    raw = await callLLM({
     provider,
     responseFormat: "text",
+    maxTokens: GENERATION_MAX_TOKENS,
     messages: [
       {
         role: "system",
@@ -617,7 +636,17 @@ ${REVISION_DELIMITER}
         content: `Aktuelles HTML:\n\n${currentHtml}\n\nÄnderungswunsch: ${message}${imageInstruction}`,
       },
     ],
-  });
+    });
+  } catch (err) {
+    if (isLLMTruncatedError(err)) {
+      return {
+        reply: "Die Änderung war zu umfangreich und wurde abgebrochen. Deine Seite ist unverändert.",
+        htmlContent: currentHtml,
+        configJson: extractConfigJson(currentHtml),
+      };
+    }
+    throw err;
+  }
 
   const delimiterIndex = raw.indexOf(REVISION_DELIMITER);
   let reply: string;
@@ -630,8 +659,8 @@ ${REVISION_DELIMITER}
     htmlContent = raw.slice(delimiterIndex + REVISION_DELIMITER.length).trim();
   }
 
-  if (!htmlContent.includes("<!DOCTYPE") && !htmlContent.includes("<html")) {
-    // Malformed output — keep the working previous version rather than store broken HTML.
+  if (!isCompleteHtmlDocument(htmlContent)) {
+    // Malformed or truncated output — keep the working previous version rather than store broken HTML.
     htmlContent = currentHtml;
     reply = "Die Änderung konnte nicht sauber angewendet werden. Bitte versuche es mit einer anderen Formulierung.";
   } else if (attachedImage) {
