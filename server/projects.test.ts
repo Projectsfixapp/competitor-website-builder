@@ -68,6 +68,9 @@ vi.mock("./db", () => ({
   countUnclaimedAnonymousProjects: vi.fn().mockResolvedValue(0),
   claimAnonymousProjects: vi.fn().mockResolvedValue([]),
   saveBrandAssetsToUser: vi.fn().mockResolvedValue(undefined),
+  // Standard: Nutzer HAT ein Download-Recht (bisheriges Verhalten); einzelne Tests schalten es ab.
+  getActiveEntitlement: vi.fn().mockResolvedValue({ id: 1, buildHash: "h" }),
+  getLatestSiteBuild: vi.fn().mockResolvedValue(undefined),
 }));
 
 // ─── Mock chat-revision pipeline (real LLM call, mocked at the function boundary) ──
@@ -148,6 +151,31 @@ describe("projects.get", () => {
     expect(result).toHaveProperty("analysis");
     expect(result).toHaveProperty("website");
     expect(result.project.id).toBe(1);
+  });
+
+  it("liefert website.htmlContent NICHT ohne Download-Recht (nur Metadaten, Leck geschlossen)", async () => {
+    const { getActiveEntitlement } = await import("./db");
+    vi.mocked(getActiveEntitlement).mockResolvedValueOnce(undefined);
+    const result = await appRouter.createCaller(createAuthContext()).projects.get({ id: 1 });
+    expect(result.website).toBeDefined();
+    expect(result.website!.htmlContent).toBeNull();
+    expect(result.website!.configJson).toBeNull();
+    expect(result.website!.projectId).toBe(1);
+    expect(JSON.stringify(result)).not.toContain("<html>");
+  });
+
+  it("liefert website.htmlContent mit Download-Recht (Positivkontrolle)", async () => {
+    const result = await appRouter.createCaller(createAuthContext()).projects.get({ id: 1 });
+    expect(result.website!.htmlContent).toBe("<html><body>Test</body></html>");
+  });
+
+  it("anonymer Besucher bekommt nie htmlContent und löst keine Entitlement-Abfrage aus", async () => {
+    const { getProjectById, getActiveEntitlement } = await import("./db");
+    vi.mocked(getActiveEntitlement).mockClear();
+    vi.mocked(getProjectById).mockResolvedValueOnce({ id: 5, userId: null, anonymousId: "anon-visitor-1", name: "A", status: "done" } as any);
+    const result = await appRouter.createCaller(createAnonymousContext("anon-visitor-1")).projects.get({ id: 5 });
+    expect(result.website!.htmlContent).toBeNull();
+    expect(getActiveEntitlement).not.toHaveBeenCalled();
   });
 
   it("wirft NOT_FOUND wenn Projekt einem anderen Nutzer gehört", async () => {
@@ -367,6 +395,15 @@ describe("projects.reviseViaChat", () => {
     );
   });
 
+  it("gibt ohne Download-Recht kein Roh-HTML zurück, speichert aber die Änderung", async () => {
+    const { getActiveEntitlement } = await import("./db");
+    vi.mocked(getActiveEntitlement).mockResolvedValueOnce(undefined);
+    const result = await appRouter
+      .createCaller(createAuthContext())
+      .projects.reviseViaChat({ projectId: 1, message: "Mach den Button rot" });
+    expect(result).toEqual({ reply: "Geändert.", htmlContent: null });
+  });
+
   it("lehnt eine zu große Bilddatei ab, ohne die Revision-Pipeline aufzurufen", async () => {
     const ctx = createAuthContext();
     const caller = appRouter.createCaller(ctx);
@@ -432,6 +469,13 @@ describe("projects.revisions / restoreRevision (P1-03)", () => {
     await expect(caller.projects.restoreRevision({ projectId: 1, revisionId: 7 })).resolves.toEqual({
       htmlContent: "<html><body>Alt</body></html>",
     });
+  });
+
+  it("Wiederherstellen ohne Download-Recht gibt kein Roh-HTML zurück", async () => {
+    const { getActiveEntitlement } = await import("./db");
+    vi.mocked(getActiveEntitlement).mockResolvedValueOnce(undefined);
+    const caller = appRouter.createCaller(createAuthContext());
+    await expect(caller.projects.restoreRevision({ projectId: 1, revisionId: 7 })).resolves.toEqual({ htmlContent: null });
   });
 
   it("unbekannte Version -> NOT_FOUND", async () => {

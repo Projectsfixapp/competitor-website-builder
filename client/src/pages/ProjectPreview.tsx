@@ -3,6 +3,8 @@ import { AIChatBox, type Message } from "@/components/AIChatBox";
 import { AuthDialog } from "@/components/AuthDialog";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
+import { PurchaseDialog } from "@/components/PurchaseDialog";
+import { SitePreview, type DeviceMode } from "@/components/SitePreview";
 import { trpc } from "@/lib/trpc";
 import {
   AlertCircle,
@@ -18,6 +20,7 @@ import {
   Paperclip,
   Save,
   Smartphone,
+  Tablet,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,7 +28,6 @@ import { Link, useParams } from "wouter";
 import { toast } from "sonner";
 
 type ViewMode = "preview" | "code";
-type DeviceMode = "desktop" | "mobile";
 type PendingImage = { dataUrl: string; mimeType: string; fileName: string };
 
 const MAX_ATTACHED_IMAGE_BYTES = 6 * 1024 * 1024;
@@ -40,6 +42,45 @@ export default function ProjectPreview() {
     { id: projectId },
     { enabled: !!projectId }
   );
+  // Neuer Weg: Vorschau über den Gateway (token-gebunden). Legacy-Projekte ohne Build laufen ebenfalls darüber,
+  // solange sie kein Download-Recht haben (das Roh-HTML wird dann nicht mehr ausgeliefert).
+  const previewMeta = trpc.site.previewUrl.useQuery(
+    { projectId },
+    { enabled: !!projectId, refetchOnWindowFocus: false }
+  );
+  const [pollEntitlementsUntil, setPollEntitlementsUntil] = useState(0);
+  const entitlementsQuery = trpc.site.entitlements.useQuery(
+    { projectId },
+    {
+      enabled: !!projectId,
+      refetchInterval: Date.now() < pollEntitlementsUntil ? 3000 : false,
+    }
+  );
+  const downloadRight = !!entitlementsQuery.data?.download;
+  const previewKind = previewMeta.data?.kind;
+  const hasBuild = previewKind === "build";
+  const hasHtml = !!data?.website?.htmlContent;
+  /** Gateway-Ansicht, wenn es einen Build gibt oder das Roh-HTML dem Nutzer nicht zusteht. */
+  const useGateway = hasBuild || !hasHtml;
+  const [purchaseOpen, setPurchaseOpen] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Rückkehr von Stripe: der Redirect allein schaltet nichts frei, der Webhook tut es. Bis dahin kurz nachfragen.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const state = params.get("checkout");
+    if (!state) return;
+    if (state === "success") {
+      toast.info("Zahlung eingegangen? Wir warten auf die Bestätigung von Stripe …");
+      setPollEntitlementsUntil(Date.now() + 90_000);
+    } else if (state === "cancel") {
+      toast.info("Kauf abgebrochen. Es wurde nichts berechnet.");
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  useEffect(() => {
+    if (downloadRight || entitlementsQuery.data?.care) setPollEntitlementsUntil(0);
+  }, [downloadRight, entitlementsQuery.data?.care]);
 
   /** Edit/Export/Chat are the "ausführliche Datei" — gated behind an account; the read-only preview above stays free. */
   const requireAuth = (action: () => void) => {
@@ -74,7 +115,8 @@ export default function ProjectPreview() {
         ...prev,
         { role: "assistant", content: result.reply },
       ]);
-      setHtmlContent(result.htmlContent);
+      if (result.htmlContent != null) setHtmlContent(result.htmlContent);
+      else setReloadKey(k => k + 1); // ohne Download-Recht kommt kein Roh-HTML zurück: Vorschau neu laden
       setHasChanges(false);
       setPendingImage(null);
     },
@@ -189,6 +231,15 @@ export default function ProjectPreview() {
   };
 
   const handleExport = () => {
+    if (!downloadRight) {
+      setPurchaseOpen(true);
+      return;
+    }
+    if (hasBuild) {
+      // ZIP vom gesperrten Endpunkt (prüft Anmeldung + Entitlement serverseitig)
+      window.location.href = `/api/site/${projectId}/download`;
+      return;
+    }
     const html = extractHtmlFromIframe();
     // Create a ZIP-like download (single HTML file for simplicity)
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
@@ -203,7 +254,17 @@ export default function ProjectPreview() {
     toast.success("Website als HTML heruntergeladen");
   };
 
-  if (isLoading) {
+  /** Editor/Quelltext gibt es nur mit Roh-HTML (Download-Recht, Legacy). Sonst: Kaufdialog bzw. Hinweis. */
+  const guardEditor = (action: () => void) => {
+    if (useGateway) {
+      if (downloadRight) toast.info("Direkte Bearbeitung ist für neue Builds noch nicht verfügbar.");
+      else setPurchaseOpen(true);
+      return;
+    }
+    requireAuth(action);
+  };
+
+  if (isLoading || previewMeta.isLoading) {
     return (
       <AppLayout title="Vorschau laden…">
         <div className="flex items-center justify-center py-24">
@@ -213,7 +274,7 @@ export default function ProjectPreview() {
     );
   }
 
-  if (!data?.website) {
+  if (!data || (!data.website && !hasBuild)) {
     return (
       <AppLayout title="Keine Website gefunden">
         <div className="text-center py-24">
@@ -273,7 +334,7 @@ export default function ProjectPreview() {
               <Eye size={12} /> Vorschau
             </button>
             <button
-              onClick={() => requireAuth(() => setViewMode("code"))}
+              onClick={() => guardEditor(() => setViewMode("code"))}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all ${
                 viewMode === "code"
                   ? "bg-card text-foreground shadow-sm"
@@ -298,6 +359,17 @@ export default function ProjectPreview() {
                 <Monitor size={13} />
               </button>
               <button
+                onClick={() => setDeviceMode("tablet")}
+                className={`p-1.5 rounded-md transition-all ${
+                  deviceMode === "tablet"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+                title="Tablet"
+              >
+                <Tablet size={13} />
+              </button>
+              <button
                 onClick={() => setDeviceMode("mobile")}
                 className={`p-1.5 rounded-md transition-all ${
                   deviceMode === "mobile"
@@ -319,7 +391,7 @@ export default function ProjectPreview() {
               size="sm"
               variant={editMode ? "default" : "outline"}
               className={`text-xs ${editMode ? "bg-amber-500 text-white hover:bg-amber-600 border-amber-500" : ""}`}
-              onClick={() => requireAuth(toggleEditMode)}
+              onClick={() => guardEditor(toggleEditMode)}
             >
               {editMode ? (
                 <>
@@ -384,10 +456,17 @@ export default function ProjectPreview() {
       {/* ── Content ──────────────────────────────────────────────────────── */}
       <div className="flex-1 overflow-hidden bg-secondary/30 flex">
         <div className="flex-1 min-w-0 overflow-hidden">
-          {viewMode === "preview" ? (
+          {viewMode === "preview" && useGateway ? (
+            <SitePreview
+              projectId={projectId}
+              device={deviceMode}
+              reloadKey={reloadKey}
+              onPurchaseClick={() => setPurchaseOpen(true)}
+            />
+          ) : viewMode === "preview" ? (
             <div
               className={`h-full flex items-start justify-center transition-all duration-300 ${
-                deviceMode === "mobile" ? "py-6" : ""
+                deviceMode !== "desktop" ? "py-6" : ""
               }`}
             >
               <iframe
@@ -397,7 +476,9 @@ export default function ProjectPreview() {
                 className={`bg-white transition-all duration-300 ${
                   deviceMode === "mobile"
                     ? "w-[390px] h-[844px] rounded-2xl shadow-xl border border-border/30"
-                    : "w-full h-full border-0"
+                    : deviceMode === "tablet"
+                      ? "w-[820px] h-[1100px] max-h-full rounded-2xl shadow-xl border border-border/30"
+                      : "w-full h-full border-0"
                 }`}
                 title="Website-Vorschau"
                 // allow-same-origin (needed so the parent can read/write
@@ -534,6 +615,12 @@ export default function ProjectPreview() {
           </div>
         )}
       </div>
+      <PurchaseDialog
+        open={purchaseOpen}
+        onOpenChange={setPurchaseOpen}
+        projectId={projectId}
+        hasBuild={hasBuild}
+      />
       <AuthDialog
         open={authOpen}
         onOpenChange={setAuthOpen}

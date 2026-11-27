@@ -2,11 +2,14 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { BACKGROUND_PRESETS, HEX_COLOR_PATTERN, ONE_YEAR_MS } from "@shared/const";
 import { validateUrlShape } from "./_core/ssrf";
+import { canAccessProject } from "./commerce/access";
+import { siteRouter } from "./commerce/siteRouter";
 import {
   claimAnonymousProjects,
   claimProjectForAnalysis,
   createProject,
   deleteProject,
+  getActiveEntitlement,
   getAnalysisResult,
   getCompetitorUrlsByProject,
   getGeneratedWebsite,
@@ -37,13 +40,10 @@ import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import type { TrpcContext } from "./_core/context";
 
-/** An anonymous (not-yet-signed-up) visitor owns a project via the anonymousId cookie; a signed-in user via userId. */
-function canAccessProject(
-  project: { userId: number | null; anonymousId: string | null },
-  ctx: TrpcContext
-): boolean {
-  if (ctx.user) return project.userId === ctx.user.id;
-  return project.userId === null && project.anonymousId === ctx.anonymousId;
+/** Legacy-HTML (und damit Editor/Quelltext/Export) nur mit aktivem Download-Recht auf dieses Projekt. */
+async function hasDownloadRight(projectId: number, userId: number | undefined): Promise<boolean> {
+  if (!userId) return false;
+  return !!(await getActiveEntitlement(projectId, userId, "download"));
 }
 
 async function claimAndCopyBrandAssets(ctx: TrpcContext, userId: number) {
@@ -62,6 +62,7 @@ async function claimAndCopyBrandAssets(ctx: TrpcContext, userId: number) {
 
 export const appRouter = router({
   system: systemRouter,
+  site: siteRouter,
 
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
@@ -127,7 +128,21 @@ export const appRouter = router({
         }
         const urls = await getCompetitorUrlsByProject(input.id);
         const analysis = await getAnalysisResult(input.id);
-        const website = await getGeneratedWebsite(input.id);
+        const rawWebsite = await getGeneratedWebsite(input.id);
+        // Leck geschlossen: das Roh-HTML (Quelltext der Website) geht nur an Nutzer mit Download-Recht.
+        // Alle anderen bekommen nur Metadaten; die Vorschau läuft über site.previewUrl (Gateway, token-gebunden).
+        const website = rawWebsite
+          ? (await hasDownloadRight(project.id, ctx.user?.id))
+            ? rawWebsite
+            : {
+                id: rawWebsite.id,
+                projectId: rawWebsite.projectId,
+                htmlContent: null as string | null,
+                configJson: null,
+                createdAt: rawWebsite.createdAt,
+                updatedAt: rawWebsite.updatedAt,
+              }
+          : undefined;
         return { project, urls, analysis, website };
       }),
 
@@ -310,7 +325,9 @@ export const appRouter = router({
           "chat_revision"
         );
 
-        return { reply: result.reply, htmlContent: result.htmlContent };
+        // Ohne Download-Recht kein Roh-HTML zurück; der Client lädt die Vorschau neu.
+        const entitled = await hasDownloadRight(project.id, ctx.user.id);
+        return { reply: result.reply, htmlContent: entitled ? result.htmlContent : null };
       }),
 
     /** P1-03: gesicherte Vorversionen der Website (neueste zuerst). */
@@ -335,7 +352,8 @@ export const appRouter = router({
         if (!restored) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Version nicht gefunden." });
         }
-        return { htmlContent: restored.htmlContent };
+        const entitled = await hasDownloadRight(project.id, ctx.user.id);
+        return { htmlContent: entitled ? restored.htmlContent : null };
       }),
   }),
 });

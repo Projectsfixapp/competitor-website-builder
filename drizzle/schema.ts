@@ -7,6 +7,7 @@ import {
   mysqlTable,
   text,
   timestamp,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
 
@@ -155,3 +156,54 @@ export const websiteRevisions = mysqlTable("website_revisions", {
 }, (t) => [index("website_revisions_project_idx").on(t.projectId)]);
 
 export type WebsiteRevision = typeof websiteRevisions.$inferSelect;
+
+// ─── Site Builds (Preview/Commerce) ───────────────────────────────────────────
+// Unveränderlicher Compiler-Output (SiteArtifact als JSON). Vorschau und Bestellung
+// referenzieren genau einen Build (id + buildHash). MASTER_BUILD_ORDER §9.
+
+export const siteBuilds = mysqlTable("site_builds", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  buildHash: varchar("buildHash", { length: 64 }).notNull(),
+  modelVersion: int("modelVersion").notNull(),
+  /** JSON.stringify(SiteArtifact). longtext: Bilder/CSS/JS können 64 KB weit überschreiten. */
+  artifact: longtext("artifact").notNull(),
+  status: mysqlEnum("status", ["draft", "ready"]).default("draft").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [uniqueIndex("site_builds_project_hash_uq").on(t.projectId, t.buildHash)]);
+
+export type SiteBuildRow = typeof siteBuilds.$inferSelect;
+
+// ─── Stripe Events (Deduplizierung) ───────────────────────────────────────────
+
+export const stripeEvents = mysqlTable("stripe_events", {
+  id: int("id").autoincrement().primaryKey(),
+  eventId: varchar("eventId", { length: 255 }).notNull(),
+  type: varchar("type", { length: 128 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [uniqueIndex("stripe_events_event_uq").on(t.eventId)]);
+
+// ─── Entitlements (Rechte aus verifizierter Zahlung) ──────────────────────────
+
+export const entitlements = mysqlTable("entitlements", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  userId: int("userId").notNull(),
+  buildId: int("buildId").notNull(),
+  buildHash: varchar("buildHash", { length: 64 }).notNull(),
+  kind: mysqlEnum("kind", ["download", "care"]).notNull(),
+  status: mysqlEnum("status", ["active", "revoked"]).default("active").notNull(),
+  stripeSessionId: varchar("stripeSessionId", { length: 255 }).notNull(),
+  stripePaymentIntentId: varchar("stripePaymentIntentId", { length: 255 }),
+  stripeSubscriptionId: varchar("stripeSubscriptionId", { length: 255 }),
+  stripeCustomerId: varchar("stripeCustomerId", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (t) => [
+  uniqueIndex("entitlements_session_uq").on(t.stripeSessionId),
+  index("entitlements_project_user_idx").on(t.projectId, t.userId),
+  index("entitlements_pi_idx").on(t.stripePaymentIntentId),
+  index("entitlements_sub_idx").on(t.stripeSubscriptionId),
+]);
+
+export type Entitlement = typeof entitlements.$inferSelect;

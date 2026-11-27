@@ -4,11 +4,16 @@ import {
   InsertUser,
   analysisResults,
   competitorUrls,
+  entitlements,
   generatedWebsites,
   projects,
+  siteBuilds,
+  stripeEvents,
   users,
   websiteRevisions,
 } from "../drizzle/schema";
+import type { SiteArtifact } from "@shared/siteModel";
+import type { EntitlementKind, EntitlementOp } from "./commerce/types";
 import { ENV } from "./_core/env";
 import { saveWebsiteWithRevision, type RevisionReason, type RevisionStore } from "./revisions";
 
@@ -433,5 +438,115 @@ export async function restoreWebsiteRevision(projectId: number, revisionId: numb
     const next = { htmlContent: revision.htmlContent, configJson: revision.configJson ?? null };
     await saveWebsiteWithRevision(revisionStore(tx), projectId, next, "restore");
     return next;
+  });
+}
+
+// ─── Site Builds (Preview/Commerce) ───────────────────────────────────────────
+
+/** Speichert einen Build idempotent über (projectId, buildHash); gleicher Hash liefert die bestehende Zeile. */
+export async function saveSiteBuild(projectId: number, artifact: SiteArtifact) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db
+    .insert(siteBuilds)
+    .values({
+      projectId,
+      buildHash: artifact.buildHash,
+      modelVersion: artifact.modelVersion,
+      artifact: JSON.stringify(artifact),
+    })
+    .onDuplicateKeyUpdate({ set: { id: sql`${siteBuilds.id}` } });
+  const rows = await db
+    .select()
+    .from(siteBuilds)
+    .where(and(eq(siteBuilds.projectId, projectId), eq(siteBuilds.buildHash, artifact.buildHash)))
+    .limit(1);
+  return rows[0]!;
+}
+
+export async function getLatestSiteBuild(projectId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db
+    .select()
+    .from(siteBuilds)
+    .where(eq(siteBuilds.projectId, projectId))
+    .orderBy(desc(siteBuilds.createdAt), desc(siteBuilds.id))
+    .limit(1);
+  return rows[0];
+}
+
+export async function getSiteBuild(id: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(siteBuilds).where(eq(siteBuilds.id, id)).limit(1);
+  return rows[0];
+}
+
+// ─── Entitlements / Stripe-Events ─────────────────────────────────────────────
+
+/** Aktives Recht (neuestes) für Projekt+Nutzer+Art; sonst undefined. */
+export async function getActiveEntitlement(projectId: number, userId: number, kind: EntitlementKind) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db
+    .select()
+    .from(entitlements)
+    .where(
+      and(
+        eq(entitlements.projectId, projectId),
+        eq(entitlements.userId, userId),
+        eq(entitlements.kind, kind),
+        eq(entitlements.status, "active")
+      )
+    )
+    .orderBy(desc(entitlements.id))
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * Wendet ein verifiziertes Stripe-Event genau einmal an: Dedup-Zeile und Rechteänderungen in EINER
+ * Transaktion. Schlägt etwas fehl, wird auch die Dedup-Zeile zurückgerollt und Stripe darf erneut senden.
+ */
+export async function applyStripeEvent(
+  event: { id: string; type: string },
+  ops: EntitlementOp[]
+): Promise<"processed" | "duplicate"> {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  return db.transaction(async (tx) => {
+    const ins = await tx.insert(stripeEvents).ignore().values({ eventId: event.id, type: event.type });
+    const affected = (ins as unknown as Array<{ affectedRows?: number }>)[0]?.affectedRows ?? 0;
+    if (affected === 0) return "duplicate" as const;
+    for (const op of ops) {
+      if (op.op === "grant") {
+        const e = op.entitlement;
+        await tx
+          .insert(entitlements)
+          .values({ ...e, status: "active" })
+          .onDuplicateKeyUpdate({
+            set: {
+              // Status bewusst NICHT anfassen: ein widerrufenes Recht wird nicht durch Replays reaktiviert.
+              stripePaymentIntentId: sql`COALESCE(${entitlements.stripePaymentIntentId}, ${e.stripePaymentIntentId})`,
+              stripeSubscriptionId: sql`COALESCE(${entitlements.stripeSubscriptionId}, ${e.stripeSubscriptionId})`,
+              stripeCustomerId: sql`COALESCE(${entitlements.stripeCustomerId}, ${e.stripeCustomerId})`,
+            },
+          });
+      } else if (op.op === "revokeBySubscription") {
+        await tx
+          .update(entitlements)
+          .set({ status: "revoked" })
+          .where(eq(entitlements.stripeSubscriptionId, op.subscriptionId));
+      } else {
+        await tx
+          .update(entitlements)
+          .set({ status: "revoked" })
+          .where(
+            and(eq(entitlements.stripePaymentIntentId, op.paymentIntentId), eq(entitlements.kind, op.kind))
+          );
+      }
+    }
+    return "processed" as const;
   });
 }
