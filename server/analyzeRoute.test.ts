@@ -24,7 +24,11 @@ vi.mock("./scraper", () => ({
 }));
 
 const analyzeCompetitorsMock = vi.fn();
-const generateWebsiteMock = vi.fn();
+const generateWebsiteMock = vi.fn(); // Legacy: darf im neuen Pfad nie aufgerufen werden
+const buildSiteMock = vi.fn();
+vi.mock("./site/buildFromAnalysis", () => ({
+  buildSiteFromAnalysis: (...args: unknown[]) => buildSiteMock(...args),
+}));
 const resolveThemeMock = vi.fn();
 vi.mock("./pipeline", async () => {
   const actual = await vi.importActual<typeof import("./pipeline")>("./pipeline");
@@ -49,6 +53,7 @@ const dbMock = vi.hoisted(() => ({
   upsertAnalysisResult: vi.fn().mockResolvedValue(undefined),
   upsertGeneratedWebsite: vi.fn().mockResolvedValue(undefined),
   claimProjectForAnalysis: vi.fn().mockResolvedValue(true),
+  saveSiteBuild: vi.fn().mockResolvedValue({ id: 1 }),
 }));
 vi.mock("./db", async () => {
   const actual = await vi.importActual<typeof import("./db")>("./db");
@@ -56,6 +61,13 @@ vi.mock("./db", async () => {
 });
 
 import { handleAnalyzeRequest } from "./routers";
+import { makeFixtureArtifact } from "./preview/fixture";
+
+const SITE_RESULT = {
+  artifact: makeFixtureArtifact(),
+  generation: { removed: [], warnings: [], notes: [], attempts: 1 },
+  compileWarnings: [],
+};
 
 function makePage(overrides: Partial<ScrapedPage> = {}): ScrapedPage {
   return {
@@ -191,7 +203,7 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
     });
     analyzeCompetitorsMock.mockResolvedValue(BASE_INSIGHTS);
     resolveThemeMock.mockReturnValue({ backgroundColor: "#FAFAF9", accentColors: ["#C8A96E"], logoUrl: null, images: [] });
-    generateWebsiteMock.mockResolvedValue({ htmlContent: "<!DOCTYPE html><html><body>OK</body></html>", configJson: {} });
+    buildSiteMock.mockResolvedValue(SITE_RESULT);
   });
 
   it("runs the full happy path: scraping → analysis → generation → done, in order", async () => {
@@ -210,6 +222,7 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
       "analysis",
       "status", // analyse abgeschlossen
       "status", // generiere
+      "status", // Seiten gebaut, speichere
       "status", // done
       "done",
     ]);
@@ -219,7 +232,9 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
     expect(dbMock.updateProjectStatus).toHaveBeenCalledWith(1, "generating");
     expect(dbMock.updateProjectStatus).toHaveBeenCalledWith(1, "done");
     expect(dbMock.upsertAnalysisResult).toHaveBeenCalledWith(1, BASE_INSIGHTS);
-    expect(dbMock.upsertGeneratedWebsite).toHaveBeenCalledWith(1, expect.stringContaining("<!DOCTYPE"), {});
+    expect(dbMock.saveSiteBuild).toHaveBeenCalledWith(1, SITE_RESULT.artifact);
+    expect(generateWebsiteMock).not.toHaveBeenCalled(); // kein Legacy-LLM-HTML mehr
+    expect(dbMock.upsertGeneratedWebsite).not.toHaveBeenCalled();
     expect(res.end).toHaveBeenCalled();
     expect(scrapeOwnSiteMock).not.toHaveBeenCalled();
   });
@@ -246,12 +261,13 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
       expect.any(Array),
       "https://own.example"
     );
-    expect(generateWebsiteMock).toHaveBeenCalledWith(
-      BASE_INSIGHTS,
-      expect.any(Array),
-      "claude",
-      expect.anything(),
-      ownSiteContent
+    expect(buildSiteMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        insights: BASE_INSIGHTS,
+        provider: "claude",
+        ownSite: ownSiteContent,
+        ownSiteUrl: "https://own.example",
+      })
     );
   });
 
@@ -337,13 +353,13 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
   });
 
   it("emits an error event when website generation throws", async () => {
-    generateWebsiteMock.mockRejectedValue(new Error("Gemini-Bildgenerierung Fehler 500"));
+    buildSiteMock.mockRejectedValue(new Error("SiteModel ungültig nach Korrekturrunde"));
     const { req, res, getEvents } = createMockReqRes();
     await handleAnalyzeRequest(req, res);
 
     const events = getEvents();
     expect(events.at(-1)).toMatchObject({ event: "error" });
-    expect(dbMock.upsertGeneratedWebsite).not.toHaveBeenCalled();
+    expect(dbMock.saveSiteBuild).not.toHaveBeenCalled();
   });
 });
 

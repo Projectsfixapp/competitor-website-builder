@@ -18,6 +18,7 @@ import {
   insertCompetitorUrls,
   listWebsiteRevisions,
   restoreWebsiteRevision,
+  saveSiteBuild,
   saveBrandAssetsToUser,
   updateCompetitorUrlScraped,
   updateGeneratedWebsiteHtml,
@@ -367,7 +368,8 @@ import type { Express, Request, Response } from "express";
 import { ANON_COOKIE_NAME } from "@shared/const";
 import { parse as parseCookieHeader } from "cookie";
 import { scrapeOwnSite, scrapePage } from "./scraper";
-import { analyzeCompetitors, generateWebsite, resolveTheme } from "./pipeline";
+import { analyzeCompetitors, resolveTheme } from "./pipeline";
+import { buildSiteFromAnalysis } from "./site/buildFromAnalysis";
 
 /** Extracted from registerAnalysisRoute so it can be unit/e2e-tested directly with mock req/res, without spinning up a real Express server. */
 export async function handleAnalyzeRequest(
@@ -530,18 +532,26 @@ export async function handleAnalyzeRequest(
       theme.images = [...project.uploadedImageUrls, ...theme.images];
     }
 
-    const websiteData = await generateWebsite(
+    // D-007: KI liefert nur das SiteModel, der Compiler baut die mehrseitige Website.
+    const site = await buildSiteFromAnalysis({
+      projectName: project.name,
+      ownSiteUrl: project.ownSiteUrl ?? null,
+      ownSite: ownSiteContent,
       insights,
-      scrapedPages,
-      provider,
       theme,
-      ownSiteContent
-    );
-    await upsertGeneratedWebsite(
-      projectId,
-      websiteData.htmlContent,
-      websiteData.configJson
-    );
+      provider,
+    });
+    if (site.generation.removed.length > 0) {
+      send("warning", {
+        message: `${site.generation.removed.length} unbelegte Aussage(n) entfernt (keine erfundenen Zahlen/Kundenstimmen).`,
+      });
+    }
+    send("status", {
+      step: "generating",
+      message: `${site.artifact.routes.length} Seiten gebaut, speichere Vorschau…`,
+      progress: 92,
+    });
+    await saveSiteBuild(projectId, site.artifact);
     await updateProjectStatus(projectId, "done");
 
     send("status", {
