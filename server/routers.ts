@@ -39,6 +39,7 @@ import {
 } from "./pipeline";
 import { uploadDataUrl } from "./storage";
 import { systemRouter } from "./_core/systemRouter";
+import { demoQuota, releaseAnalysisRun, reserveAnalysisRun } from "./usage";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import type { TrpcContext } from "./_core/context";
 
@@ -65,6 +66,10 @@ async function claimAndCopyBrandAssets(ctx: TrpcContext, userId: number) {
 export const appRouter = router({
   system: systemRouter,
   site: siteRouter,
+  /** Demo-/Pitch-Kontingent (DEMO_RUN_LIMIT) für die Oberfläche. */
+  demo: router({
+    quota: publicProcedure.query(() => demoQuota()),
+  }),
 
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
@@ -175,6 +180,10 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ ctx, input }) => {
+        const quota = await demoQuota();
+        if (quota.limited && quota.remaining === 0) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Das Kontingent dieser Demo ist ausgeschöpft." });
+        }
         for (const url of [...input.competitorUrls, ...(input.ownSiteUrl ? [input.ownSiteUrl] : [])]) {
           try {
             validateUrlShape(url);
@@ -410,9 +419,19 @@ export async function handleAnalyzeRequest(
     return;
   }
 
+  // Demo-Kontingent: Lauf reservieren, bevor irgendetwas Teures passiert.
+  if (!(await reserveAnalysisRun())) {
+    res.status(429).json({
+      error: "Das Kontingent dieser Demo ist ausgeschöpft.",
+      code: "DEMO_QUOTA",
+    });
+    return;
+  }
+
   // P1-05: ein Lauf je Projekt. Läuft bereits / ist fertig -> 409, kein Scraping, kein LLM-Aufruf.
   const claimed = await claimProjectForAnalysis(projectId);
   if (!claimed) {
+    await releaseAnalysisRun();
     res.status(409).json({
       error: "Analyse läuft bereits oder ist abgeschlossen.",
       status: project.status,
@@ -429,6 +448,33 @@ export async function handleAnalyzeRequest(
 
   const send = (event: string, data: unknown) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  /**
+   * Lange KI-Phasen melden sich alle 6 s mit dem tatsächlichen Arbeitsschritt und einem langsam
+   * steigenden Fortschritt (nie über `to`), damit niemand denkt, es hänge. Hält zugleich die SSE-Verbindung offen.
+   */
+  const withHeartbeat = async <T,>(
+    step: "analyzing" | "generating",
+    from: number,
+    to: number,
+    expectedSeconds: number,
+    messages: string[],
+    fn: () => Promise<T>
+  ): Promise<T> => {
+    const started = Date.now();
+    let i = 0;
+    const timer = setInterval(() => {
+      const elapsed = (Date.now() - started) / 1000;
+      const share = Math.min(0.95, elapsed / expectedSeconds);
+      i = Math.min(i + 1, messages.length - 1);
+      send("status", { step, message: messages[i], progress: Math.round(from + (to - from) * share), heartbeat: true });
+    }, 6000);
+    try {
+      return await fn();
+    } finally {
+      clearInterval(timer);
+    }
   };
 
   try {
@@ -461,7 +507,7 @@ export async function handleAnalyzeRequest(
       progress: 5,
     });
 
-    const scrapedPages = [];
+    const scrapedPages: Awaited<ReturnType<typeof scrapePage>>[] = [];
     for (let i = 0; i < urlRows.length; i++) {
       const row = urlRows[i];
       if (!row) continue;
@@ -506,7 +552,20 @@ export async function handleAnalyzeRequest(
       progress: 42,
     });
 
-    const insights = await analyzeCompetitors(scrapedPages, provider);
+    const insights = await withHeartbeat(
+      "analyzing",
+      42,
+      64,
+      35,
+      [
+        "Analysiere Inhalte mit KI…",
+        "Keyword-Recherche: Suchbegriffe und Suchintentionen der Wettbewerber…",
+        "Vergleiche Positionierung, USPs und Tonalität…",
+        "Bewerte Seitenstruktur und Handlungsaufforderungen…",
+        "Ermittle Lücken, in denen deine Website gewinnen kann…",
+      ],
+      () => analyzeCompetitors(scrapedPages, provider)
+    );
     await upsertAnalysisResult(projectId, insights);
 
     send("analysis", { insights });
@@ -539,7 +598,21 @@ export async function handleAnalyzeRequest(
     }
 
     // D-007: KI liefert nur das SiteModel, der Compiler baut die mehrseitige Website.
-    const site = await buildSiteFromAnalysis({
+    const site = await withHeartbeat(
+      "generating",
+      70,
+      90,
+      110,
+      [
+        "Plane Seitenstruktur und Navigation…",
+        "Schreibe die Startseite (answer-first, belegte Aussagen)…",
+        "Schreibe Leistungsseiten je Suchintention…",
+        "Erstelle FAQ aus echten Kundenfragen…",
+        "Prüfe jede Aussage gegen Belege von deiner Website…",
+        "Setze SEO-/GEO-Grundlagen: Meta, strukturierte Daten, llms.txt…",
+        "Baue Seiten, Animation und Mobilansicht…",
+      ],
+      () => buildSiteFromAnalysis({
       projectName: project.name,
       uploadedLogoUrl: project.uploadedLogoUrl ?? null,
       uploadedImageUrls: project.uploadedImageUrls ?? null,
@@ -548,7 +621,8 @@ export async function handleAnalyzeRequest(
       insights,
       theme,
       provider,
-    });
+    })
+    );
     if (site.generation.removed.length > 0) {
       send("warning", {
         message: `${site.generation.removed.length} unbelegte Aussage(n) entfernt (keine erfundenen Zahlen/Kundenstimmen).`,

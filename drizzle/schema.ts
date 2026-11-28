@@ -207,3 +207,12 @@ export const entitlements = mysqlTable("entitlements", {
 ]);
 
 export type Entitlement = typeof entitlements.$inferSelect;
+
+// ─── Nutzungszähler (Demo-/Pitch-Kontingent) ──────────────────────────────────
+// Atomare Zähler, z. B. "analysis_runs" und "llm_calls". Grenzen kommen aus der Umgebung
+// (DEMO_RUN_LIMIT, LLM_CALL_LIMIT); ohne gesetzte Grenze wird nichts gezählt.
+export const usageCounters = mysqlTable("usage_counters", {
+  name: varchar("name", { length: 64 }).primaryKey(),
+  count: int("count").notNull().default(0),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});

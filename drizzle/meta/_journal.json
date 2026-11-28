@@ -71,6 +71,13 @@
       "when": 1795816748068,
       "tag": "0009_site_builds_commerce",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1795826501791,
+      "tag": "0010_usage_counters",
+      "breakpoints": true
     }
   ]
 }

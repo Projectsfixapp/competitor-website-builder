@@ -109,4 +109,15 @@ run("MySQL-Integration", () => {
     await db.applyStripeEvent({ id: "evt_it_3", type: "checkout.session.async_payment_succeeded" }, [grant]);
     expect(await db.getActiveEntitlement(projectId, userId, "download")).toBeUndefined();
   });
+
+  it("Demo-Kontingent: atomar, nie über das Limit, auch parallel", async () => {
+    await db.resetUsage("it_runs");
+    const results = await Promise.all(Array.from({ length: 6 }, () => db.consumeUsage("it_runs", 2)));
+    expect(results.filter(Boolean)).toHaveLength(2);
+    expect(await db.getUsage("it_runs")).toBe(2);
+    await db.refundUsage("it_runs");
+    expect(await db.getUsage("it_runs")).toBe(1);
+    expect(await db.consumeUsage("it_runs", 2)).toBe(true);
+    expect(await db.consumeUsage("it_runs", 2)).toBe(false);
+  });
 });

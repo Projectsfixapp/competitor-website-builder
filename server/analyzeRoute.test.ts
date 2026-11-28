@@ -8,7 +8,7 @@
  * checks (incl. anonymous/unclaimed projects), and graceful degradation on
  * partial/total failure.
  */
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import type { Request, Response } from "express";
 import { ANON_COOKIE_NAME, COOKIE_NAME } from "@shared/const";
 import type { ScrapedPage } from "./scraper";
@@ -54,6 +54,9 @@ const dbMock = vi.hoisted(() => ({
   upsertGeneratedWebsite: vi.fn().mockResolvedValue(undefined),
   claimProjectForAnalysis: vi.fn().mockResolvedValue(true),
   saveSiteBuild: vi.fn().mockResolvedValue({ id: 1 }),
+  consumeUsage: vi.fn().mockResolvedValue(true),
+  refundUsage: vi.fn().mockResolvedValue(undefined),
+  getUsage: vi.fn().mockResolvedValue(0),
 }));
 vi.mock("./db", async () => {
   const actual = await vi.importActual<typeof import("./db")>("./db");
@@ -408,5 +411,47 @@ describe("handleAnalyzeRequest – Statusguard (P1-05)", () => {
     await handleAnalyzeRequest(req, res);
     expect(statusCalls).toEqual([404]);
     expect(dbMock.claimProjectForAnalysis).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleAnalyzeRequest – Demo-Kontingent (Pitch)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.DEMO_RUN_LIMIT = "2";
+    authMock.authenticateRequest.mockResolvedValue({ id: 42 });
+    dbMock.getProjectById.mockResolvedValue(BASE_PROJECT);
+    dbMock.getCompetitorUrlsByProject.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    delete process.env.DEMO_RUN_LIMIT;
+  });
+
+  it("ausgeschöpft: 429, kein Claim, kein Scraping, keine KI", async () => {
+    dbMock.consumeUsage.mockResolvedValueOnce(false);
+    const { req, res, statusCalls, jsonCalls } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+    expect(statusCalls).toEqual([429]);
+    expect(jsonCalls[0]).toMatchObject({ code: "DEMO_QUOTA" });
+    expect(dbMock.claimProjectForAnalysis).not.toHaveBeenCalled();
+    expect(scrapePageMock).not.toHaveBeenCalled();
+    expect(analyzeCompetitorsMock).not.toHaveBeenCalled();
+    expect(buildSiteMock).not.toHaveBeenCalled();
+  });
+
+  it("Reservierung wird zurückgegeben, wenn das Projekt nicht startbar ist (409)", async () => {
+    dbMock.claimProjectForAnalysis.mockResolvedValueOnce(false);
+    const { req, res, statusCalls } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+    expect(statusCalls).toEqual([409]);
+    expect(dbMock.consumeUsage).toHaveBeenCalledWith("analysis_runs", 2);
+    expect(dbMock.refundUsage).toHaveBeenCalledWith("analysis_runs");
+  });
+
+  it("DB-Fehler beim Zählen: blockiert (fail closed)", async () => {
+    dbMock.consumeUsage.mockRejectedValueOnce(new Error("DB weg"));
+    const { req, res, statusCalls } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+    expect(statusCalls).toEqual([429]);
+    expect(scrapePageMock).not.toHaveBeenCalled();
   });
 });

@@ -11,6 +11,7 @@ import {
   stripeEvents,
   users,
   websiteRevisions,
+  usageCounters,
 } from "../drizzle/schema";
 import type { SiteArtifact } from "@shared/siteModel";
 import type { EntitlementKind, EntitlementOp } from "./commerce/types";
@@ -549,4 +550,41 @@ export async function applyStripeEvent(
     }
     return "processed" as const;
   });
+}
+
+// ─── Nutzungszähler (Demo-Kontingent) ─────────────────────────────────────────
+
+/** Atomar: erhöht nur, wenn count < limit. true = verbraucht, false = ausgeschöpft. */
+export async function consumeUsage(name: string, limit: number): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.insert(usageCounters).ignore().values({ name, count: 0 });
+  const result = await db
+    .update(usageCounters)
+    .set({ count: sql`${usageCounters.count} + 1` })
+    .where(and(eq(usageCounters.name, name), lt(usageCounters.count, limit)));
+  return (result[0] as { affectedRows?: number }).affectedRows === 1;
+}
+
+export async function refundUsage(name: string): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db
+    .update(usageCounters)
+    .set({ count: sql`GREATEST(${usageCounters.count} - 1, 0)` })
+    .where(eq(usageCounters.name, name));
+}
+
+export async function getUsage(name: string): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const rows = await db.select().from(usageCounters).where(eq(usageCounters.name, name)).limit(1);
+  return rows[0]?.count ?? 0;
+}
+
+/** Nur für Betreiber-Skript (Reset vor einem Pitch). */
+export async function resetUsage(name: string): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.insert(usageCounters).values({ name, count: 0 }).onDuplicateKeyUpdate({ set: { count: 0 } });
 }

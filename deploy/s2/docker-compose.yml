@@ -46,6 +46,9 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STRIPE_PRICE_ONETIME: ${STRIPE_PRICE_ONETIME:-}
       STRIPE_PRICE_CARE: ${STRIPE_PRICE_CARE:-}
+      # Pitch-/Demo-Kontingent: max. Analyse-Läufe und KI-Aufrufe (leer = unbegrenzt)
+      DEMO_RUN_LIMIT: ${DEMO_RUN_LIMIT:-}
+      LLM_CALL_LIMIT: ${LLM_CALL_LIMIT:-}
     ports:
       - "172.18.0.1:3512:3000"
     mem_limit: 768m

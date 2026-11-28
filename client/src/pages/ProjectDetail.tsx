@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
+import { RunEta } from "@/components/RunEta";
 
 interface SSEStatus {
   step: string;
@@ -74,6 +75,7 @@ export default function ProjectDetail() {
   const params = useParams<{ id: string }>();
   const projectId = parseInt(params.id ?? "0", 10);
 
+  const quotaQuery = trpc.demo.quota.useQuery();
   const { data, isLoading, refetch } = trpc.projects.get.useQuery(
     { id: projectId },
     { enabled: !!projectId, refetchInterval: false }
@@ -124,7 +126,13 @@ export default function ProjectDetail() {
         const d = JSON.parse((e as MessageEvent).data) as { message: string };
         setSseError(d.message);
       } catch {
+        // Kein Ereignis-Inhalt = Server hat vor dem Stream abgelehnt (z. B. Demo-Kontingent, läuft bereits).
         setSseError("Verbindungsfehler");
+        void quotaQuery.refetch().then((q) => {
+          if (q.data?.limited && q.data.remaining === 0) {
+            setSseError("Das Kontingent dieser Demo ist ausgeschöpft. Für weitere Analysen sprechen Sie uns an.");
+          }
+        });
       }
       setIsRunning(false);
       es.close();
@@ -182,7 +190,7 @@ export default function ProjectDetail() {
 
   const providerLabel: Record<string, string> = {
     gemini: "Gemini 2.5 Flash",
-    claude: "Claude Sonnet",
+    claude: "Claude",
   };
   const providerColor: Record<string, string> = {
     gemini: "bg-blue-50 text-blue-600",
@@ -248,12 +256,14 @@ export default function ProjectDetail() {
               </div>
             </div>
 
+            <RunEta step={currentStatus} running={isRunning} />
+
             {/* Steps */}
             <div className="grid grid-cols-3 gap-3">
               {[
-                { key: "scraping", label: "Scraping", icon: <Globe size={14} /> },
-                { key: "analyzing", label: "Analyse", icon: <BarChart3 size={14} /> },
-                { key: "generating", label: "Generierung", icon: <Zap size={14} /> },
+                { key: "scraping", label: "Websites lesen", icon: <Globe size={14} /> },
+                { key: "analyzing", label: "Keywords & Analyse", icon: <BarChart3 size={14} /> },
+                { key: "generating", label: "Website bauen", icon: <Zap size={14} /> },
               ].map((step) => {
                 const stepOrder = ["scraping", "analyzing", "generating", "done"];
                 const currentIdx = stepOrder.indexOf(currentStatus);

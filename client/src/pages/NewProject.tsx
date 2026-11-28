@@ -41,19 +41,11 @@ const PROVIDERS: {
 }[] = [
   {
     id: "claude",
-    name: "Anthropic Claude Sonnet",
-    description: "Bester HTML/Copy-Output. Standard-Modell für Analyse & Generierung.",
+    name: "Anthropic Claude",
+    description: "Analyse und Website-Texte mit dem leistungsstärksten Claude-Modell.",
     badge: "Empfohlen",
     icon: <Brain size={16} />,
     color: "border-orange-200 bg-orange-50/50",
-  },
-  {
-    id: "gemini",
-    name: "Google Gemini 2.5 Flash",
-    description: "Schnell & kostengünstig.",
-    badge: "Günstig",
-    icon: <Zap size={16} />,
-    color: "border-blue-200 bg-blue-50/50",
   },
 ];
 
@@ -81,6 +73,8 @@ export default function NewProject() {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const imagesInputRef = useRef<HTMLInputElement>(null);
 
+  const quotaQuery = trpc.demo.quota.useQuery();
+  const quotaExhausted = Boolean(quotaQuery.data?.limited && quotaQuery.data.remaining === 0);
   const createMutation = trpc.projects.create.useMutation({
     onSuccess: ({ projectId }) => {
       toast.success("Projekt erstellt – Analyse startet…");
@@ -565,17 +559,29 @@ export default function NewProject() {
               <strong className="text-foreground">Was passiert als nächstes?</strong> Das Tool
               scraped alle URLs, extrahiert Texte und Struktur, analysiert USPs und Conversion-Muster
               mit <strong className="text-foreground">{PROVIDERS.find(p => p.id === llmProvider)?.name}</strong> und
-              generiert eine überlegene Website. Dieser Prozess dauert ca. 1–3 Minuten. Die Vorschau ist
-              kostenlos — für den vollständigen Export und zum Bearbeiten meldest du dich danach an.
+              generiert eine mehrseitige Website. Das dauert ca. 3 Minuten — der Fortschritt wird live angezeigt.
+              Die Vorschau ist voll klickbar; Download oder Betreuung gibt es nach dem Kauf.
             </p>
           </div>
+
+          {quotaQuery.data?.limited && (
+            <div
+              className={`rounded-lg border px-4 py-3 text-xs ${
+                quotaExhausted ? "border-red-200 bg-red-50 text-red-700" : "border-border bg-secondary/40 text-muted-foreground"
+              }`}
+            >
+              {quotaExhausted
+                ? "Das Kontingent dieser Demo ist ausgeschöpft. Für weitere Analysen sprechen Sie uns an."
+                : `Demo-Zugang: noch ${quotaQuery.data.remaining} von ${quotaQuery.data.limit} Analysen verfügbar.`}
+            </div>
+          )}
 
           {/* Submit */}
           <Button
             type="submit"
             size="lg"
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-            disabled={createMutation.isPending || validUrls.length === 0 || !projectName.trim()}
+            disabled={quotaExhausted || createMutation.isPending || validUrls.length === 0 || !projectName.trim()}
           >
             {createMutation.isPending ? (
               <>

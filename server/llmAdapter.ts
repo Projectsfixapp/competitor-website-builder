@@ -4,6 +4,8 @@
  * Provider is selected per-request via the `provider` parameter.
  */
 
+import { enforceLlmCallBudget } from "./usage";
+
 export type LLMProvider = "gemini" | "claude";
 
 export interface LLMMessage {
@@ -149,6 +151,8 @@ async function callClaude(messages: LLMMessage[], responseFormat: "json" | "text
 // ─── Universal Dispatcher ─────────────────────────────────────────────────────
 
 export async function callLLM(opts: LLMOptions): Promise<string> {
+  // Harte Kostensperre (Demo/Pitch): ohne Budget kein Aufruf an den Anbieter.
+  await enforceLlmCallBudget();
   const { provider, messages, responseFormat = "text" } = opts;
   const maxTokens = resolveMaxTokens(opts.maxTokens);
 
@@ -172,7 +176,7 @@ export async function callLLM(opts: LLMOptions): Promise<string> {
 
 export const PROVIDER_LABELS: Record<LLMProvider, string> = {
   gemini: "Google Gemini 2.5 Flash",
-  claude: "Anthropic Claude Sonnet",
+  claude: "Anthropic Claude",
 };
 
 export const PROVIDER_DESCRIPTIONS: Record<LLMProvider, string> = {
