@@ -357,7 +357,7 @@ ${gridCss()}
 
 /* Reveal-on-scroll: Startzustand nur mit JS und nur bei erlaubter Bewegung (ohne JS ist alles sichtbar) */
 @media (prefers-reduced-motion:no-preference){
-  html.js .reveal{opacity:0;transform:translateY(28px);transition:opacity .9s var(--ease),transform .9s var(--ease),translate .35s var(--ease),box-shadow .35s var(--ease),border-color .35s;transition-delay:calc(var(--i,0) * 90ms),calc(var(--i,0) * 90ms),0s,0s,0s}
+  html.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .5s var(--ease),transform .5s var(--ease),translate .35s var(--ease),box-shadow .35s var(--ease),border-color .35s;transition-delay:calc(min(var(--i,0),4) * 60ms),calc(min(var(--i,0),4) * 60ms),0s,0s,0s}
   html.js .reveal.is-in{opacity:1;transform:none}
 }
 @media print{.site-header,.nav-toggle,.skip-link{display:none}.reveal{opacity:1!important;transform:none!important}.story__track{height:auto!important}.story__sticky{position:static!important;height:auto!important}}
