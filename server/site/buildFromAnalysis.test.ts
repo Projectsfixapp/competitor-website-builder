@@ -7,7 +7,7 @@ vi.mock("../llmAdapter", async (importOriginal) => ({
   callLLM: (...args: unknown[]) => callLLMMock(...args),
 }));
 
-import { brandColorsFromTheme, buildSiteFromAnalysis, usableImageUrls } from "./buildFromAnalysis";
+import { brandColorsFromTheme, buildSiteFromAnalysis, siteUrlFromOwnSite, usableImageUrls } from "./buildFromAnalysis";
 import { elektroModel } from "./fixtures/elektro";
 
 const insights = {
@@ -88,5 +88,14 @@ describe("buildSiteFromAnalysis", () => {
     // auslieferbares Produkt: kein Preview-noindex im Artefakt selbst
     const home = result.artifact.files.find((f) => f.path === "index.html")!.content;
     expect(home).not.toMatch(/noindex/);
+  });
+});
+
+describe("siteUrlFromOwnSite", () => {
+  it("https-Origin der Kunden-Domain, sonst null", () => {
+    expect(siteUrlFromOwnSite("https://www.beispiel.de/pfad?x=1")).toBe("https://www.beispiel.de");
+    expect(siteUrlFromOwnSite("http://unsicher.de")).toBeNull();
+    expect(siteUrlFromOwnSite(null)).toBeNull();
+    expect(siteUrlFromOwnSite("kaputt")).toBeNull();
   });
 });

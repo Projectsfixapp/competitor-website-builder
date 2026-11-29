@@ -50,6 +50,17 @@ export function usableImageUrls(uploaded: string[] | null | undefined, ownSiteIm
   return Array.from(new Set([...(uploaded ?? []), ...(ownSiteImages ?? [])].filter((u) => /^https:\/\//i.test(u)))).slice(0, 12);
 }
 
+/** https-Origin der eigenen Website (z. B. "https://www.beispiel.de"), sonst null. */
+export function siteUrlFromOwnSite(ownSiteUrl: string | null): string | null {
+  if (!ownSiteUrl) return null;
+  try {
+    const u = new URL(ownSiteUrl);
+    return u.protocol === "https:" ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function buildSiteFromAnalysis(input: BuildFromAnalysisInput): Promise<BuildFromAnalysisResult> {
   const brandName = input.ownSite?.brandName?.trim() || input.projectName;
   const logoCandidate = input.uploadedLogoUrl || input.ownSite?.logoUrl || null;
@@ -66,7 +77,8 @@ export async function buildSiteFromAnalysis(input: BuildFromAnalysisInput): Prom
         logo: logoUrl ? { src: logoUrl, alt: `Logo ${brandName}`.slice(0, 200) } : null,
       },
       imageUrls: usableImageUrls(input.uploadedImageUrls, input.ownSite?.images),
-      siteUrl: null,
+      // Die neue Website ersetzt die bisherige: Canonical/Sitemap gelten für die Kunden-Domain.
+      siteUrl: siteUrlFromOwnSite(input.ownSiteUrl),
     },
     input.provider
   );
