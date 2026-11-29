@@ -23,6 +23,11 @@ vi.mock("./scraper", () => ({
   scrapeOwnSite: (...args: unknown[]) => scrapeOwnSiteMock(...args),
 }));
 
+const runBenchmarkMock = vi.fn();
+vi.mock("./benchmark", () => ({
+  runBenchmark: (...args: unknown[]) => runBenchmarkMock(...args),
+}));
+
 const analyzeCompetitorsMock = vi.fn();
 const generateWebsiteMock = vi.fn(); // Legacy: darf im neuen Pfad nie aufgerufen werden
 const buildSiteMock = vi.fn();
@@ -54,6 +59,7 @@ const dbMock = vi.hoisted(() => ({
   upsertGeneratedWebsite: vi.fn().mockResolvedValue(undefined),
   claimProjectForAnalysis: vi.fn().mockResolvedValue(true),
   saveSiteBuild: vi.fn().mockResolvedValue({ id: 1 }),
+  saveBenchmark: vi.fn().mockResolvedValue(undefined),
   consumeUsage: vi.fn().mockResolvedValue(true),
   refundUsage: vi.fn().mockResolvedValue(undefined),
   getUsage: vi.fn().mockResolvedValue(0),
@@ -175,6 +181,17 @@ const BASE_PROJECT = {
   updatedAt: new Date("2026-01-01"),
 };
 
+const BENCHMARK_RESULT = {
+  version: 1 as const,
+  berechnetAm: "2026-01-01T00:00:00.000Z",
+  sites: [],
+  nurGemeinsameKriterien: false,
+  ausgeschlosseneKriterien: [],
+  kriterien: [],
+  hinweise: [],
+  fussnote: "x",
+};
+
 const BASE_INSIGHTS = {
   usps: ["Schnell", "Zuverlässig"],
   keywords: ["tiefbau"],
@@ -207,6 +224,7 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
     analyzeCompetitorsMock.mockResolvedValue(BASE_INSIGHTS);
     resolveThemeMock.mockReturnValue({ backgroundColor: "#FAFAF9", accentColors: ["#C8A96E"], logoUrl: null, images: [] });
     buildSiteMock.mockResolvedValue(SITE_RESULT);
+    runBenchmarkMock.mockResolvedValue(BENCHMARK_RESULT);
   });
 
   it("runs the full happy path: scraping → analysis → generation → done, in order", async () => {
@@ -226,6 +244,8 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
       "status", // analyse abgeschlossen
       "status", // generiere
       "status", // Seiten gebaut, speichere
+      "status", // messe SEO-/GEO-Bereitschaft
+      "benchmark",
       "status", // done
       "done",
     ]);
@@ -240,6 +260,51 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
     expect(dbMock.upsertGeneratedWebsite).not.toHaveBeenCalled();
     expect(res.end).toHaveBeenCalled();
     expect(scrapeOwnSiteMock).not.toHaveBeenCalled();
+  });
+
+  it("Benchmark: sendet das Ergebnis als SSE-Event, speichert es und ruft keine KI auf", async () => {
+    dbMock.getProjectById.mockResolvedValue({ ...BASE_PROJECT, ownSiteUrl: "https://own.example" });
+    const { req, res, getEvents } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+
+    const ev = getEvents().find((e) => e.event === "benchmark");
+    expect(ev?.data).toEqual(BENCHMARK_RESULT);
+    expect(dbMock.saveBenchmark).toHaveBeenCalledWith(1, SITE_RESULT.artifact.buildHash, BENCHMARK_RESULT);
+    const call = runBenchmarkMock.mock.calls[0]![0] as { artifact: unknown; targets: Array<{ rolle: string; url: string }> };
+    expect(call.artifact).toBe(SITE_RESULT.artifact);
+    expect(call.targets).toEqual([
+      expect.objectContaining({ rolle: "eigene", url: "https://own.example" }),
+      expect.objectContaining({ rolle: "wettbewerber", url: "https://a.example" }),
+      expect.objectContaining({ rolle: "wettbewerber", url: "https://b.example" }),
+    ]);
+    // Der Benchmark löst keinen zusätzlichen KI-Aufruf aus.
+    expect(analyzeCompetitorsMock).toHaveBeenCalledTimes(1);
+    expect(buildSiteMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("Benchmark-Fehler lässt den Lauf nicht scheitern (Warnung, Projekt wird trotzdem done)", async () => {
+    runBenchmarkMock.mockRejectedValue(new Error("Messung kaputt"));
+    const { req, res, getEvents } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+
+    const events = getEvents();
+    expect(events.some((e) => e.event === "benchmark")).toBe(false);
+    const warning = events.find(
+      (e) => e.event === "warning" && String((e.data as { message: string }).message).includes("SEO-/GEO-Vergleich")
+    );
+    expect(warning).toBeTruthy();
+    expect(events.at(-1)).toMatchObject({ event: "done" });
+    expect(dbMock.updateProjectStatus).toHaveBeenCalledWith(1, "done");
+    expect(dbMock.updateProjectStatus).not.toHaveBeenCalledWith(1, "error", expect.anything());
+    expect(dbMock.saveBenchmark).not.toHaveBeenCalled();
+  });
+
+  it("Speicherfehler des Benchmarks lässt den Lauf nicht scheitern", async () => {
+    dbMock.saveBenchmark.mockRejectedValueOnce(new Error("DB weg"));
+    const { req, res, getEvents } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+    expect(getEvents().at(-1)).toMatchObject({ event: "done" });
+    expect(dbMock.updateProjectStatus).toHaveBeenCalledWith(1, "done");
   });
 
   it("scrapes the own site separately and passes its URL + content through to theme resolution and generation", async () => {

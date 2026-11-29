@@ -78,6 +78,13 @@
       "when": 1795826501791,
       "tag": "0010_usage_counters",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1795951988898,
+      "tag": "0011_benchmarks",
+      "breakpoints": true
     }
   ]
 }

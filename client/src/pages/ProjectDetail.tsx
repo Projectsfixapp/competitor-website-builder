@@ -21,6 +21,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
 import { RunEta } from "@/components/RunEta";
+import { ProjectBenchmark } from "@/components/BenchmarkCard";
+import type { BenchmarkResult } from "../../../server/benchmark/types";
 
 interface SSEStatus {
   step: string;
@@ -85,6 +87,7 @@ export default function ProjectDetail() {
   const [sseScraped, setSseScraped] = useState<SSEScraped[]>([]);
   const [sseAnalysis, setSseAnalysis] = useState<SSEAnalysis | null>(null);
   const [sseError, setSseError] = useState<string | null>(null);
+  const [sseBenchmark, setSseBenchmark] = useState<BenchmarkResult | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [expandedCompetitor, setExpandedCompetitor] = useState<number | null>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -94,6 +97,7 @@ export default function ProjectDetail() {
     setSseStatus({ step: "init", message: "Verbinde mit Server…", progress: 0 });
     setSseScraped([]);
     setSseAnalysis(null);
+    setSseBenchmark(null);
     setSseError(null);
     setIsRunning(true);
 
@@ -113,6 +117,10 @@ export default function ProjectDetail() {
     es.addEventListener("analysis", (e) => {
       const d = JSON.parse(e.data) as SSEAnalysis;
       setSseAnalysis(d);
+    });
+
+    es.addEventListener("benchmark", (e) => {
+      setSseBenchmark(JSON.parse(e.data) as BenchmarkResult);
     });
 
     es.addEventListener("done", () => {
@@ -357,6 +365,9 @@ export default function ProjectDetail() {
             </div>
           </div>
         )}
+
+        {/* ── Vorher / Nachher: SEO- und KI-Such-Bereitschaft ───────────── */}
+        {isDone && hasSite && <ProjectBenchmark projectId={projectId} live={sseBenchmark} />}
 
         {/* ── Analysis Dashboard ────────────────────────────────────────── */}
         {analysis && (

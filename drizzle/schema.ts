@@ -216,3 +216,17 @@ export const usageCounters = mysqlTable("usage_counters", {
   count: int("count").notNull().default(0),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
+
+// ─── Benchmark (SEO-/GEO-Readiness-Vergleich Vorher/Nachher) ──────────────────
+// Ein Ergebnis je Projekt (die Analyse läuft je Projekt genau einmal). `result` = JSON.stringify(BenchmarkResult):
+// nur Befunde und Scores, nie HTML. Keine KI-Aufrufe beteiligt.
+
+export const benchmarks = mysqlTable("benchmarks", {
+  id: int("id").autoincrement().primaryKey(),
+  projectId: int("projectId").notNull(),
+  buildHash: varchar("buildHash", { length: 64 }).notNull(),
+  result: longtext("result").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [uniqueIndex("benchmarks_project_uq").on(t.projectId)]);
+
+export type BenchmarkRow = typeof benchmarks.$inferSelect;

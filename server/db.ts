@@ -12,8 +12,10 @@ import {
   users,
   websiteRevisions,
   usageCounters,
+  benchmarks,
 } from "../drizzle/schema";
 import type { SiteArtifact } from "@shared/siteModel";
+import type { BenchmarkResult } from "./benchmark/types";
 import type { EntitlementKind, EntitlementOp } from "./commerce/types";
 import { ENV } from "./_core/env";
 import { saveWebsiteWithRevision, type RevisionReason, type RevisionStore } from "./revisions";
@@ -482,6 +484,32 @@ export async function getSiteBuild(id: number) {
   if (!db) return undefined;
   const rows = await db.select().from(siteBuilds).where(eq(siteBuilds.id, id)).limit(1);
   return rows[0];
+}
+
+// ─── Benchmark (SEO-/GEO-Readiness) ───────────────────────────────────────────
+
+/** Speichert/ersetzt das Benchmark-Ergebnis eines Projekts (nur Befunde und Scores, nie HTML). */
+export async function saveBenchmark(projectId: number, buildHash: string, result: BenchmarkResult) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  const json = JSON.stringify(result);
+  await db
+    .insert(benchmarks)
+    .values({ projectId, buildHash, result: json })
+    .onDuplicateKeyUpdate({ set: { buildHash, result: json, createdAt: sql`NOW()` } });
+}
+
+export async function getBenchmark(projectId: number): Promise<BenchmarkResult | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db.select().from(benchmarks).where(eq(benchmarks.projectId, projectId)).limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  try {
+    return JSON.parse(row.result) as BenchmarkResult;
+  } catch {
+    return null;
+  }
 }
 
 // ─── Entitlements / Stripe-Events ─────────────────────────────────────────────
