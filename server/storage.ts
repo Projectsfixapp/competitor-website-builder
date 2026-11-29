@@ -5,7 +5,50 @@
 // to stay reachable indefinitely without signed-URL expiry.
 
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import crypto from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { ENV } from "./_core/env";
+
+/**
+ * Lokaler Fallback, wenn R2 nicht vollständig eingerichtet ist (z. B. Testinstanz/Pitch):
+ * Dateien landen in UPLOAD_DIR und werden von der App unter /uploads/<datei> ausgeliefert
+ * (server/uploadsRoute.ts). Befund 28.11.2026: ohne R2 brach jedes Projekt mit Logo/Bildern ab.
+ */
+export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(process.cwd(), "uploads");
+
+/** Nur Rasterformate. Kein SVG (kann Skripte enthalten). */
+export const ALLOWED_IMAGE_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+};
+
+export function isR2Configured(): boolean {
+  return Boolean(
+    ENV.r2AccountId && ENV.r2AccessKeyId && ENV.r2SecretAccessKey && ENV.r2BucketName && ENV.r2PublicUrlBase
+  );
+}
+
+function publicAppBase(): string {
+  const base = (process.env.PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
+  if (!/^https:\/\//i.test(base)) {
+    throw new Error("Speicher nicht eingerichtet: R2 oder PUBLIC_APP_URL (https) setzen.");
+  }
+  return base;
+}
+
+async function localPut(data: Buffer | Uint8Array, contentType: string): Promise<{ key: string; url: string }> {
+  const ext = ALLOWED_IMAGE_TYPES[contentType];
+  if (!ext) throw new Error("Nur PNG, JPEG, WebP, GIF oder AVIF können hochgeladen werden.");
+  const base = publicAppBase();
+  const key = `${crypto.randomUUID().replace(/-/g, "")}.${ext}`;
+  await mkdir(UPLOAD_DIR, { recursive: true });
+  await writeFile(path.join(UPLOAD_DIR, key), data, { flag: "wx" });
+  return { key, url: `${base}/uploads/${key}` };
+}
 
 let _client: S3Client | null = null;
 
@@ -39,6 +82,9 @@ export async function storagePut(
   data: Buffer | Uint8Array,
   contentType = "application/octet-stream"
 ): Promise<{ key: string; url: string }> {
+  if (!isR2Configured()) {
+    return localPut(data, contentType);
+  }
   if (!ENV.r2BucketName) {
     throw new Error("Storage nicht konfiguriert: R2_BUCKET_NAME setzen.");
   }
@@ -67,8 +113,11 @@ export interface UploadedImageInput {
 }
 
 export function validateUploadImage(image: UploadedImageInput): void {
-  if (!image.mimeType.startsWith("image/")) {
-    throw new Error("Nur Bilddateien können hochgeladen werden.");
+  if (!ALLOWED_IMAGE_TYPES[image.mimeType]) {
+    throw new Error("Nur PNG, JPEG, WebP, GIF oder AVIF können hochgeladen werden.");
+  }
+  if (!image.dataUrl.startsWith(`data:${image.mimeType};`)) {
+    throw new Error("Ungültiges Bildformat.");
   }
   if (!image.dataUrl.startsWith("data:image/")) {
     throw new Error("Ungültiges Bildformat.");
@@ -86,7 +135,7 @@ export async function uploadDataUrl(
   validateUploadImage(image);
   const base64 = image.dataUrl.slice(image.dataUrl.indexOf(",") + 1);
   const buffer = Buffer.from(base64, "base64");
-  const ext = image.mimeType.split("/")[1] ?? "png";
+  const ext = ALLOWED_IMAGE_TYPES[image.mimeType] ?? "png";
   const { url } = await storagePut(`${folder}/${Date.now()}.${ext}`, buffer, image.mimeType);
   return url;
 }

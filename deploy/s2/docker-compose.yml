@@ -49,9 +49,13 @@ services:
       # Pitch-/Demo-Kontingent: max. Analyse-Läufe und KI-Aufrufe (leer = unbegrenzt)
       DEMO_RUN_LIMIT: ${DEMO_RUN_LIMIT:-}
       LLM_CALL_LIMIT: ${LLM_CALL_LIMIT:-}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - cwb_uploads:/app/uploads # Logos/Bilder ohne R2 (persistent)
     ports:
       - "172.18.0.1:3512:3000"
     mem_limit: 768m
 
 volumes:
   cwb_mysql:
+  cwb_uploads:

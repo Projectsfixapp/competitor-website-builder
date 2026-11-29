@@ -1,3 +1,4 @@
+import { registerUploadsRoute } from "../uploadsRoute";
 import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
@@ -37,6 +38,8 @@ async function startServer() {
   // Preview-Gateway (token-gebunden, ohne Cookies) und gesperrter Download (Entitlement-Prüfung)
   registerPreviewRoute(app);
   registerDownloadRoute(app);
+  // Lokal gespeicherte Uploads (Fallback ohne R2)
+  registerUploadsRoute(app);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
