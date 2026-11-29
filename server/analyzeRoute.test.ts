@@ -455,3 +455,35 @@ describe("handleAnalyzeRequest – Demo-Kontingent (Pitch)", () => {
     expect(scrapePageMock).not.toHaveBeenCalled();
   });
 });
+
+describe("handleAnalyzeRequest – Markenfarben der eigenen Website (Befund Rodloff)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authMock.authenticateRequest.mockResolvedValue({ id: 42 });
+    dbMock.getCompetitorUrlsByProject.mockResolvedValue([
+      { id: 1, projectId: 1, url: "https://a.example", title: null, scrapedContent: null, scrapedAt: null, createdAt: new Date() },
+    ]);
+    scrapePageMock.mockImplementation(async (url: string) => makePage({ url }));
+    analyzeCompetitorsMock.mockResolvedValue(BASE_INSIGHTS);
+    resolveThemeMock.mockReturnValue({ backgroundColor: "#FAFAF9", accentColors: ["#C8A96E"], logoUrl: null, images: [] });
+    buildSiteMock.mockResolvedValue(SITE_RESULT);
+    dbMock.claimProjectForAnalysis.mockReset().mockResolvedValue(true);
+    dbMock.consumeUsage.mockReset().mockResolvedValue(true);
+  });
+
+  it("extract: Farben der eigenen Seite ersetzen den Gold-Fallback", async () => {
+    dbMock.getProjectById.mockResolvedValue({ ...BASE_PROJECT, colorMode: "extract", ownSiteUrl: "https://own.example" });
+    scrapeOwnSiteMock.mockResolvedValue({ title: "Rodloff", logoUrl: null, brandColors: ["#137f41", "#1a2430"], aboutText: null, servicesText: null, contactInfo: null });
+    const { req, res } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+    expect(buildSiteMock.mock.calls[0]![0].theme.accentColors).toEqual(["#137f41", "#1a2430"]);
+  });
+
+  it("manual: gewählte Farben bleiben", async () => {
+    dbMock.getProjectById.mockResolvedValue({ ...BASE_PROJECT, colorMode: "manual", ownSiteUrl: "https://own.example" });
+    scrapeOwnSiteMock.mockResolvedValue({ title: "X", logoUrl: null, brandColors: ["#137f41"], aboutText: null, servicesText: null, contactInfo: null });
+    const { req, res } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+    expect(buildSiteMock.mock.calls[0]![0].theme.accentColors).toEqual(["#C8A96E"]);
+  });
+});

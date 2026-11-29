@@ -65,7 +65,8 @@ export default function NewProject() {
   const [ownSiteUrl, setOwnSiteUrl] = useState("");
   const [urls, setUrls] = useState<string[]>(["", ""]);
   const [llmProvider, setLlmProvider] = useState<LLMProvider>("claude");
-  const [colorMode, setColorMode] = useState<"manual" | "extract">("manual");
+  // Standard: Markenfarben der eigenen Website übernehmen (Fallback auf Standardfarbe, wenn keine erkannt)
+  const [colorMode, setColorMode] = useState<"manual" | "extract">("extract");
   const [backgroundColor, setBackgroundColor] = useState<string>(BACKGROUND_PRESETS[0].hex);
   const [accentColors, setAccentColors] = useState<string[]>([DEFAULT_ACCENT_COLORS[0]!]);
   const [logoFile, setLogoFile] = useState<PendingFile | null>(null);

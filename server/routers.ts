@@ -592,6 +592,11 @@ export async function handleAnalyzeRequest(
       scrapedPages,
       project.ownSiteUrl ?? null
     );
+    // Markenfarben der EIGENEN Website (separat gescrapt; resolveTheme kennt nur Wettbewerberseiten
+    // und fiel deshalb auf Standard-Gold zurück — Befund Rodloff 29.11.2026).
+    if ((project.colorMode ?? "manual") === "extract" && ownSiteContent?.brandColors?.length) {
+      theme.accentColors = ownSiteContent.brandColors;
+    }
     if (project.uploadedLogoUrl) theme.logoUrl = project.uploadedLogoUrl;
     if (project.uploadedImageUrls?.length) {
       theme.images = [...project.uploadedImageUrls, ...theme.images];
