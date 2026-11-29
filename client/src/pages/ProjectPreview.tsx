@@ -4,6 +4,7 @@ import { AuthDialog } from "@/components/AuthDialog";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { PurchaseDialog } from "@/components/PurchaseDialog";
+import { BenchmarkPill } from "@/components/BenchmarkCard";
 import { SitePreview, type DeviceMode } from "@/components/SitePreview";
 import { trpc } from "@/lib/trpc";
 import {
@@ -386,6 +387,7 @@ export default function ProjectPreview() {
 
         {/* Right: Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          <BenchmarkPill projectId={projectId} />
           {viewMode === "preview" && (
             <Button
               size="sm"

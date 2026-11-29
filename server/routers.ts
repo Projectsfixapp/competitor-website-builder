@@ -19,6 +19,8 @@ import {
   listWebsiteRevisions,
   restoreWebsiteRevision,
   saveSiteBuild,
+  saveBenchmark,
+  getBenchmark,
   getLatestSiteBuild,
   saveBrandAssetsToUser,
   updateCompetitorUrlScraped,
@@ -156,6 +158,17 @@ export const appRouter = router({
           ? { id: latestBuild.id, buildHash: latestBuild.buildHash, createdAt: latestBuild.createdAt }
           : null;
         return { project, urls, analysis, website, build };
+      }),
+
+    /** SEO-/GEO-Vergleich Vorher/Nachher. Nur Befunde und Scores, nie HTML. Anonym erlaubt wie `projects.get`. */
+    benchmark: publicProcedure
+      .input(z.object({ projectId: z.number() }))
+      .query(async ({ ctx, input }) => {
+        const project = await getProjectById(input.projectId);
+        if (!project || !canAccessProject(project, ctx)) {
+          throw new TRPCError({ code: "NOT_FOUND" });
+        }
+        return (await getBenchmark(input.projectId)) ?? null;
       }),
 
     create: publicProcedure
@@ -385,6 +398,7 @@ import { parse as parseCookieHeader } from "cookie";
 import { scrapeOwnSite, scrapePage } from "./scraper";
 import { analyzeCompetitors, resolveTheme } from "./pipeline";
 import { buildSiteFromAnalysis } from "./site/buildFromAnalysis";
+import { runBenchmark, type ExternalTarget } from "./benchmark";
 
 /** Extracted from registerAnalysisRoute so it can be unit/e2e-tested directly with mock req/res, without spinning up a real Express server. */
 export async function handleAnalyzeRequest(
@@ -634,6 +648,36 @@ export async function handleAnalyzeRequest(
       progress: 92,
     });
     await saveSiteBuild(projectId, site.artifact);
+
+    // Vorher/Nachher-Benchmark: rein deterministisch (kein KI-Aufruf, kein Kontingent). Darf den Lauf nie scheitern lassen.
+    try {
+      send("status", {
+        step: "generating",
+        message: "Messe SEO- und KI-Such-Bereitschaft (eigene Seite, Wettbewerber, neue Website)…",
+        progress: 94,
+      });
+      const hostLabel = (u: string) => {
+        try {
+          return new URL(u).hostname.replace(/^www\./, "");
+        } catch {
+          return u;
+        }
+      };
+      const targets: ExternalTarget[] = [];
+      if (project.ownSiteUrl) targets.push({ rolle: "eigene", label: `Ihre Seite heute (${hostLabel(project.ownSiteUrl)})`, url: project.ownSiteUrl });
+      for (const row of urlRows) targets.push({ rolle: "wettbewerber", label: hostLabel(row.url), url: row.url });
+      const benchmark = await Promise.race([
+        runBenchmark({ artifact: site.artifact, artifactLabel: "Neue Website", targets }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Zeitüberschreitung (60 s)")), 60_000)),
+      ]);
+      await saveBenchmark(projectId, site.artifact.buildHash, benchmark);
+      send("benchmark", benchmark);
+    } catch (err) {
+      send("warning", {
+        message: `SEO-/GEO-Vergleich konnte nicht berechnet werden: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    }
+
     await updateProjectStatus(projectId, "done");
 
     send("status", {
