@@ -46,6 +46,7 @@ function collectImages(page: SitePage): string[] {
   for (const b of page.blocks as Block[]) {
     if ((b.type === "hero" || b.type === "textMedia") && b.image) out.push(b.image.src);
     if (b.type === "scrollStory") for (const s of b.scenes) if (s.image) out.push(s.image.src);
+    if (b.type === "gallery") for (const i of b.images) out.push(i.src);
   }
   return out;
 }

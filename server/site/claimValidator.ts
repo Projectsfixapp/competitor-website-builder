@@ -58,6 +58,8 @@ export function proseOf(block: Block): string[] {
       return [block.heading, block.text ?? ""];
     case "scrollStory":
       return [block.heading, ...block.scenes.flatMap((s) => [s.title, s.text])];
+    case "gallery":
+      return [block.heading ?? ""];
     case "stats":
     case "testimonials":
       return [];

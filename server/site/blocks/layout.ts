@@ -54,9 +54,11 @@ export function renderFooter(ctx: RenderCtx): string {
     .map((p) => `<li><a href="${escapeAttr(routeHref(page.slug, p.slug))}">${escapeHtml(p.navLabel)}</a></li>`)
     .join("");
   const contact = contactRows(model);
+  const footerLogo = imgHtml(model.brand.logo ?? undefined, { className: "footer__logoimg" });
   return `<footer class="site-footer">
   <div class="container footer__grid">
     <div class="footer__brand">
+      ${footerLogo ? `<span class="footer__logo">${footerLogo}</span>` : ""}
       <p class="footer__name">${escapeHtml(model.brand.name)}</p>
       ${model.brand.tagline ? `<p class="footer__tag">${escapeHtml(model.brand.tagline)}</p>` : ""}
     </div>

@@ -1,5 +1,6 @@
 import { escapeHtml } from "../escape";
-import { type BlockCtx, type BlockOf, itemStyle } from "./context";
+import { type BlockCtx, type BlockOf, itemStyle, toneClass } from "./context";
+import { gridClass } from "./grid";
 
 export function renderSteps(b: BlockOf<"steps">, ctx: BlockCtx): string {
   const items = b.items
@@ -13,10 +14,10 @@ export function renderSteps(b: BlockOf<"steps">, ctx: BlockCtx): string {
       </li>`
     )
     .join("");
-  return `<section class="section steps tinted" id="${ctx.sectionId}" aria-labelledby="${ctx.headingId}">
+  return `<section class="section steps${toneClass(ctx)}" id="${ctx.sectionId}" aria-labelledby="${ctx.headingId}">
   <div class="container">
     <div class="section__head reveal"><h2 id="${ctx.headingId}" class="section__title">${escapeHtml(b.heading)}</h2></div>
-    <ol class="steps__list" role="list">${items}</ol>
+    <ol class="${gridClass(b.items.length)} steps__list${b.items.length > 4 ? " steps__list--multi" : ""}" role="list">${items}</ol>
   </div>
 </section>`;
 }

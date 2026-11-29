@@ -20,6 +20,8 @@ export interface BlockCtx extends RenderCtx {
   headingId: string;
   /** Block ist der erste Block der Seite und ein Hero → liefert die einzige H1. */
   isLeadingHero: boolean;
+  /** Hintergrundton des Abschnitts für den Rhythmus hell/getönt (dunkle Blöcke bringen ihren eigenen mit). */
+  tone: "plain" | "tint";
 }
 
 export type BlockOf<T extends Block["type"]> = Extract<Block, { type: T }>;
@@ -65,6 +67,10 @@ export function imgHtml(image: ImageValue | undefined, opts: ImgOptions = {}): s
   const loading = opts.eager ? ` loading="eager" fetchpriority="high"` : ` loading="lazy"`;
   const sizes = opts.sizes ? ` sizes="${escapeAttr(opts.sizes)}"` : "";
   return `<img${cls} src="${escapeAttr(image.src.trim())}" alt="${escapeAttr(image.alt)}"${dims}${sizes}${loading} decoding="async">`;
+}
+
+export function toneClass(ctx: Pick<BlockCtx, "tone">): string {
+  return ctx.tone === "tint" ? " tinted" : "";
 }
 
 export function itemStyle(i: number): string {

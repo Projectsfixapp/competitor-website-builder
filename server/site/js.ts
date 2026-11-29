@@ -3,7 +3,8 @@
  *  (a) Reveal-on-scroll per IntersectionObserver
  *  (b) Scroll-Story: Fortschritt 0..1 aus der Scrollposition (rAF), gepinnt per CSS position:sticky,
  *      Szenen sind eine reine Funktion von p, also vorwärts und rückwärts identisch. Kein Scroll-Hijack.
- *  (c) Header-Schatten, mobiles Menü (aria-expanded, Escape, Klick außerhalb)
+ *  (c) Header-Schatten/Schrumpfen, mobiles Menü (aria-expanded, Escape, Klick außerhalb)
+ *  (d) Parallax, seitlich driftende Bildstrecke, hochzählende Kennzahlen (nur bei erlaubter Bewegung)
  * FAQ ist natives <details> und braucht kein JS. Bei prefers-reduced-motion bleibt alles statisch.
  */
 export const SITE_JS = `(function(){
@@ -98,5 +99,69 @@ function story(el){
   sync();
 }
 qa("[data-story]").forEach(story);
+
+/* Parallax (Bild im Rahmen), Bildstrecke (seitlicher Drift) und Kennzahlen-Zähler. Nur bei erlaubter Bewegung. */
+var clamp=function(v,a,b){return Math.min(b,Math.max(a,v))};
+var par=qa("[data-parallax]").map(function(el){return{el:el,f:parseFloat(el.getAttribute("data-parallax"))||.06}});
+var gals=qa("[data-gallery]").map(function(el){
+  var vp=el.querySelector(".gallery__viewport");
+  return{el:el,vp:vp,track:el.querySelector("[data-gallery-track]")};
+});
+var fxLive=false,fxBusy=false;
+function fx(){
+  fxBusy=false;
+  var vh=w.innerHeight||root.clientHeight;
+  par.forEach(function(o){
+    var r=o.el.getBoundingClientRect();
+    if(r.bottom<-80||r.top>vh+80)return;
+    var off=r.top+r.height/2-vh/2;
+    o.el.style.setProperty("--py",clamp(-off*o.f,-r.height*.06,r.height*.06).toFixed(1)+"px");
+  });
+  gals.forEach(function(g){
+    if(!g.track)return;
+    var r=g.el.getBoundingClientRect();
+    if(r.bottom<-80||r.top>vh+80)return;
+    var p=clamp((vh-r.top)/(vh+r.height),0,1);
+    var pad=parseFloat(getComputedStyle(g.vp).paddingLeft)||0;
+    var max=Math.max(0,g.track.scrollWidth+pad*2-g.vp.clientWidth);
+    g.el.style.setProperty("--gp",p.toFixed(3));
+    g.el.style.setProperty("--gx",(-clamp((p-.12)/.76,0,1)*max).toFixed(1)+"px");
+  });
+}
+function fxTick(){if(!fxBusy){fxBusy=true;raf(fx)}}
+function fxSync(){
+  var want=!reduce.matches&&(par.length||gals.length);
+  gals.forEach(function(g){
+    g.el.classList.toggle("gallery--live",!reduce.matches);
+    if(g.vp){if(reduce.matches)g.vp.setAttribute("tabindex","0");else g.vp.removeAttribute("tabindex")}
+  });
+  if(want&&!fxLive){fxLive=true;on(w,"scroll",fxTick);on(w,"resize",fxTick);fx()}
+  else if(!want&&fxLive){fxLive=false;w.removeEventListener("scroll",fxTick);w.removeEventListener("resize",fxTick)}
+}
+gals.forEach(function(g){if(g.vp){g.vp.setAttribute("role","group");g.vp.setAttribute("aria-label","Bildergalerie")}});
+if(reduce.addEventListener)reduce.addEventListener("change",fxSync);
+fxSync();
+
+/* Kennzahlen zählen hoch; der endgültige Text ist immer exakt der belegte Wert */
+var cnt=qa("[data-count]");
+if(cnt.length&&!reduce.matches&&"IntersectionObserver" in w){
+  var cio=new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(!e.isIntersecting)return;
+      cio.unobserve(e.target);
+      var el=e.target,orig=el.textContent,m=/^(\\D{0,4}?)(\\d{1,6})(\\D*)$/.exec(orig);
+      if(!m||/[.,]\\d/.test(orig)||(m[2].length===4&&+m[2]>=1900&&+m[2]<=2100))return;
+      var n=+m[2],t0=0;
+      el.style.minWidth=el.offsetWidth+"px";
+      (function step(t){
+        t0=t0||t;
+        var k=Math.min(1,(t-t0)/1400),v=Math.round(n*(1-Math.pow(1-k,3)));
+        el.textContent=k<1?m[1]+v+m[3]:orig;
+        if(k<1)raf(step);
+      })(0);
+    });
+  },{threshold:.5});
+  cnt.forEach(function(el){cio.observe(el)});
+}
 })();
 `;
