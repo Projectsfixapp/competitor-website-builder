@@ -1,5 +1,6 @@
 import { escapeHtml } from "../escape";
-import { type BlockCtx, type BlockOf, itemStyle } from "./context";
+import { type BlockCtx, type BlockOf, itemStyle, toneClass } from "./context";
+import { gridClass } from "./grid";
 
 /** Kundenstimmen: nur mit Evidenz (Claim Validator). */
 export function renderTestimonials(b: BlockOf<"testimonials">, ctx: BlockCtx): string {
@@ -13,10 +14,10 @@ export function renderTestimonials(b: BlockOf<"testimonials">, ctx: BlockCtx): s
       </li>`
     )
     .join("");
-  return `<section class="section testimonials tinted" id="${ctx.sectionId}" aria-labelledby="${ctx.headingId}">
+  return `<section class="section testimonials${toneClass(ctx)}" id="${ctx.sectionId}" aria-labelledby="${ctx.headingId}">
   <div class="container">
     <div class="section__head reveal"><h2 id="${ctx.headingId}" class="section__title">${escapeHtml(b.heading)}</h2></div>
-    <ul class="grid grid--quotes" role="list">${items}</ul>
+    <ul class="${gridClass(b.items.length)} grid--quotes" role="list">${items}</ul>
   </div>
 </section>`;
 }

@@ -103,6 +103,15 @@ export const blockSchema = z.discriminatedUnion("type", [
     heading: z.string().max(120),
     scenes: z.array(z.object({ title: z.string().max(80), text: z.string().max(400), image: imageSchema.optional() })).min(2).max(6),
   }),
+  /**
+   * Bildstrecke (optional, rückwärtskompatibel): nur eigene Bilder des Kunden. Der Compiler setzt auf der
+   * Startseite automatisch eine Galerie aus allen verwendeten Bildern, wenn kein gallery-Block existiert.
+   */
+  z.object({
+    type: z.literal("gallery"),
+    heading: z.string().max(120).optional(),
+    images: z.array(imageSchema).min(3).max(12),
+  }),
 ]);
 export type Block = z.infer<typeof blockSchema>;
 

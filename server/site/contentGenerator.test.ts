@@ -195,7 +195,8 @@ describe("generateSiteModel", () => {
     );
     const res = await generateSiteModel({ ...input, imageUrls: ["https://www.voltwerk-muster.example/a.jpg"] }, "claude");
     const hero = res.model.pages[0].blocks[0];
-    expect(hero.type === "hero" && hero.image).toBeUndefined();
+    // Das fremde Bild fliegt raus; der Startseiten-Hero bekommt stattdessen das erste erlaubte Kundenbild.
+    expect(hero.type === "hero" && hero.image?.src).toBe("https://www.voltwerk-muster.example/a.jpg");
   });
 
   it("reicht LLM-Ausfälle (Token-Limit) unverändert weiter", async () => {

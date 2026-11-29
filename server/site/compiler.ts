@@ -54,6 +54,8 @@ function blockImages(block: Block): string[] {
       return block.image ? [block.image.src] : [];
     case "scrollStory":
       return block.scenes.flatMap((s) => (s.image ? [s.image.src] : []));
+    case "gallery":
+      return block.images.map((i) => i.src);
     default:
       return [];
   }

@@ -1,5 +1,5 @@
 import { escapeHtml, paragraphsHtml } from "../escape";
-import type { BlockCtx, BlockOf } from "./context";
+import { type BlockCtx, type BlockOf, toneClass } from "./context";
 
 /**
  * FAQ als natives <details>/<summary>: funktioniert ohne JavaScript, Tastatur und Screenreader inklusive.
@@ -14,7 +14,7 @@ export function renderFaq(b: BlockOf<"faq">, ctx: BlockCtx): string {
       </details>`
     )
     .join("");
-  return `<section class="section faq" id="${ctx.sectionId}" aria-labelledby="${ctx.headingId}">
+  return `<section class="section faq${toneClass(ctx)}" id="${ctx.sectionId}" aria-labelledby="${ctx.headingId}">
   <div class="container container--narrow">
     <div class="section__head reveal"><h2 id="${ctx.headingId}" class="section__title">${escapeHtml(b.heading)}</h2></div>
     <div class="faq__list reveal">${items}</div>

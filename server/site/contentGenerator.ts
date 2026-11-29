@@ -23,6 +23,7 @@ import { isSafeImageSrc } from "./blocks/context";
 import { validateStructure } from "./compiler";
 import { type ClaimIssue, pruneClaimViolations, validateClaims } from "./claimValidator";
 import type { BrandColors } from "./color";
+import { ensureHomeFaq, ensureHomeHeroImage, ensureHomeScrollStory, questionHeadings } from "./enhance";
 
 export const LEGAL_PLACEHOLDER = "Wird vor Veröffentlichung mit Ihren Pflichtangaben ergänzt.";
 
@@ -130,6 +131,10 @@ HARTE REGELN:
 - Texte auf Deutsch (Sie-Ansprache), konkret, ohne Floskeln, ohne Keyword-Stuffing. Jede Seite hat genau eine klare Hauptfrage (primaryIntent).
 - Answer-first: Jeder textMedia-Abschnitt beginnt mit einem Satz, der die Frage direkt beantwortet. FAQ-Fragen sind echte Nutzerfragen.
 - Bilder: nur URLs aus der Bildliste, sonst kein image-Feld.
+- H1 und hero.heading: höchstens 60 Zeichen, eine klare Aussage, kein Doppelsatz.
+- Die Startseite (home) MUSS einen sichtbaren faq-Block mit 4 bis 6 echten Kundenfragen enthalten (nur aus den Daten, answer-first, keine erfundenen Antworten).
+- Auf der Startseite sind mindestens 3 Abschnittsüberschriften (heading der Blöcke außer hero) als echte Nutzerfragen formuliert, z. B. „Was kostet ...?", „Wie lange dauert ...?", „Für wen eignet sich ...?", jeweils im ersten Satz des Abschnitts direkt beantwortet. Die Startseite enthält mindestens 150 Wörter sichtbaren Text.
+- Die Startseite (home) MUSS genau einen scrollStory-Block mit 3 bis 4 Szenen enthalten (Ablauf, Leistungen oder „So arbeiten wir"; Titel und Text nur aus den Daten), Bilder je Szene aus der Bildliste, jede Szene möglichst mit einem anderen Bild. Der erste Block der Startseite ist ein hero mit image (erstes passendes Bild aus der Bildliste), falls Bilder vorhanden sind.
 
 SEITENPLAN: 6 bis 10 Seiten: home, 2 bis 5 service-Seiten (je Leistung eine), about, faq, contact, impressum, datenschutz. Interne Links zwischen verwandten Seiten, CTA auf die Kontaktseite.
 
@@ -300,7 +305,19 @@ export function normalizeModel(model: SiteModel, input: GenerateSiteInput): { mo
   }
 
   if (pages.length < 6 || pages.length > 10) notes.push(`Seitenzahl ${pages.length} außerhalb der Vorgabe 6 bis 10`);
-  return { model: { ...model, pages, business: b }, notes };
+
+  // Startseite braucht eine Scroll-Story: fehlt sie, deterministisch aus vorhandenen steps/features ableiten.
+  const withHero = ensureHomeHeroImage({ ...model, pages, business: b }, input.imageUrls);
+  if (withHero.note) notes.push(withHero.note);
+  const story = ensureHomeScrollStory(withHero.model, input.imageUrls);
+  if (story.note) notes.push(story.note);
+  const faq = ensureHomeFaq(story.model);
+  if (faq.note) notes.push(faq.note);
+  const questions = questionHeadings(faq.model);
+  if (questions.length < 3) notes.push(`Startseite: nur ${questions.length} von mindestens 3 H2-Überschriften als Nutzerfrage formuliert`);
+  const long = faq.model.pages.filter((p) => p.kind !== "legal" && Array.from(p.h1).length > 60).map((p) => `/${p.slug}`);
+  if (long.length > 0) notes.push(`H1 länger als 60 Zeichen (wird typografisch begrenzt): ${long.join(", ")}`);
+  return { model: faq.model, notes };
 }
 
 function formatZodIssues(err: { issues: Array<{ path: PropertyKey[]; message: string }> }): string {
