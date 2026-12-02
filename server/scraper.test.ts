@@ -3,7 +3,10 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 const safeFetchTextMock = vi.fn();
 
 vi.mock("./_core/ssrf", () => ({
+  MAX_RESPONSE_BYTES: 5 * 1024 * 1024,
+  SsrfBlockedError: class SsrfBlockedError extends Error {},
   safeFetchText: (...args: unknown[]) => safeFetchTextMock(...args),
+  safeFetch: async (...args: unknown[]) => new Response(String(await safeFetchTextMock(...args)), { status: 200 }),
 }));
 
 import { scrapePage } from "./scraper";

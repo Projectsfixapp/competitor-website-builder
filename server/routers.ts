@@ -2,6 +2,8 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { BACKGROUND_PRESETS, HEX_COLOR_PATTERN, ONE_YEAR_MS } from "@shared/const";
 import { validateUrlShape } from "./_core/ssrf";
+import { clientIp, takeCheckBudget } from "./checkBudget";
+import { checkReachable, MAX_MANUAL_CONTENT } from "./scraper";
 import { canAccessProject } from "./commerce/access";
 import { siteRouter } from "./commerce/siteRouter";
 import {
@@ -171,12 +173,43 @@ export const appRouter = router({
         return (await getBenchmark(input.projectId)) ?? null;
       }),
 
+    /**
+     * Vorab-Prüfung vor dem Start: Ist jede URL abrufbar, oder blockt sie automatische Abrufe (Bot-Schutz)?
+     * Kein KI-Aufruf, kein Kontingent. Liefert nur den Zustand, nie Seiteninhalt. Gedrosselt je Besucher.
+     */
+    checkUrls: publicProcedure
+      .input(z.object({ urls: z.array(z.string().url()).min(1).max(8) }))
+      .mutation(async ({ ctx, input }) => {
+        const who = ctx.user ? `u:${ctx.user.id}` : `a:${ctx.anonymousId}`;
+        const ip = `ip:${clientIp(ctx.req.headers, ctx.req.socket?.remoteAddress)}`;
+        if (!takeCheckBudget([who, ip], input.urls.length)) {
+          throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Zu viele Prüfungen. Bitte in ein paar Minuten erneut versuchen." });
+        }
+        const unique = Array.from(new Set(input.urls));
+        const results = await Promise.all(
+          unique.map(async (url) => {
+            try {
+              validateUrlShape(url);
+            } catch (err) {
+              return { url, state: "unreachable" as const, message: err instanceof Error ? err.message : "Ungültige URL." };
+            }
+            return checkReachable(url);
+          })
+        );
+        return { results };
+      }),
+
     create: publicProcedure
       .input(
         z.object({
           name: z.string().min(1).max(255),
           competitorUrls: z.array(z.string().url()).min(1).max(7),
           ownSiteUrl: z.string().url().optional(),
+          // Inhalt für Seiten, die automatische Abrufe blocken (Bot-Schutz): je URL vom Kunden eingefügt.
+          manualContents: z
+            .array(z.object({ url: z.string().url(), content: z.string().min(1).max(MAX_MANUAL_CONTENT) }))
+            .max(8)
+            .optional(),
           llmProvider: z.enum(["gemini", "claude"]).default("claude"),
           colorMode: z.enum(["manual", "extract"]).default("manual"),
           backgroundColor: z.string().regex(HEX_COLOR_PATTERN).optional(),
@@ -238,6 +271,9 @@ export const appRouter = router({
           }
         }
 
+        const manual: Record<string, string> = {};
+        for (const m of input.manualContents ?? []) if (m.content.trim()) manual[m.url] = m.content;
+
         let uploadedLogoUrl: string | null = null;
         if (input.logoImage) {
           try {
@@ -274,10 +310,11 @@ export const appRouter = router({
             input.colorMode === "manual" ? (input.backgroundColor ?? null) : null,
           accentColors: input.colorMode === "manual" ? (input.accentColors ?? null) : null,
           ownSiteUrl: input.ownSiteUrl ?? null,
+          ownSiteManualContent: input.ownSiteUrl ? (manual[input.ownSiteUrl] ?? null) : null,
           uploadedLogoUrl,
           uploadedImageUrls,
         });
-        await insertCompetitorUrls(projectId, input.competitorUrls);
+        await insertCompetitorUrls(projectId, input.competitorUrls, manual);
         return { projectId };
       }),
 
@@ -395,7 +432,12 @@ export type AppRouter = typeof appRouter;
 import type { Express, Request, Response } from "express";
 import { ANON_COOKIE_NAME } from "@shared/const";
 import { parse as parseCookieHeader } from "cookie";
-import { scrapeOwnSite, scrapePage } from "./scraper";
+import { pageFromManualContent, scrapeOwnSite, scrapePage } from "./scraper";
+
+/** Kundentaugliche Fehlermeldung beim Seitenabruf (keine Stacktraces, kein „Error:"-Präfix). */
+function scrapeErrorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
 import { analyzeCompetitors, resolveTheme } from "./pipeline";
 import { buildSiteFromAnalysis } from "./site/buildFromAnalysis";
 import { runBenchmark, type ExternalTarget } from "./benchmark";
@@ -501,12 +543,12 @@ export async function handleAnalyzeRequest(
         progress: 2,
       });
       try {
-        ownSiteContent = await scrapeOwnSite(project.ownSiteUrl);
+        ownSiteContent = await scrapeOwnSite(project.ownSiteUrl, project.ownSiteManualContent);
         await updateProjectOwnSiteData(projectId, ownSiteContent);
       } catch (err) {
         send("warning", {
           url: project.ownSiteUrl,
-          message: `Eigene Website konnte nicht gescrapt werden: ${String(err)}`,
+          message: `Eigene Website konnte nicht gelesen werden: ${scrapeErrorText(err)}`,
         });
       }
     }
@@ -531,7 +573,9 @@ export async function handleAnalyzeRequest(
         progress: 5 + Math.round(((i + 1) / urlRows.length) * 30),
       });
       try {
-        const page = await scrapePage(row.url);
+        const page = row.manualContent?.trim()
+          ? await pageFromManualContent(row.url, row.manualContent)
+          : await scrapePage(row.url);
         await updateCompetitorUrlScraped(row.id, page.title, page.fullText);
         scrapedPages.push(page);
         send("scraped", {
@@ -542,7 +586,7 @@ export async function handleAnalyzeRequest(
       } catch (err) {
         send("warning", {
           url: row.url,
-          message: `Konnte nicht gescrapt werden: ${String(err)}`,
+          message: `Konnte nicht gelesen werden: ${scrapeErrorText(err)}`,
         });
       }
     }

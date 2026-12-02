@@ -10,7 +10,7 @@
  */
 
 import * as cheerio from "cheerio";
-import { safeFetchText } from "./_core/ssrf";
+import { MAX_RESPONSE_BYTES, safeFetch, safeFetchText, SsrfBlockedError } from "./_core/ssrf";
 
 export interface ScrapedImage {
   url: string;
@@ -318,27 +318,156 @@ async function fetchSitemapUrls(baseUrl: string): Promise<string[]> {
   return Array.from(urls).slice(0, 50);
 }
 
+// ─── Abruf mit Sperr-Erkennung ─────────────────────────────────────────────────
+// Viele Seiten (Cloudflare, Sucuri, DDoS-Guard …) lassen Anfragen aus Rechenzentren nicht durch und
+// liefern eine Warteseite („Just a moment…") statt des Inhalts. Früher wurde diese Warteseite still als
+// Inhalt übernommen (Befund BKM 02.12.2026, Projekte 8 und 10). Jetzt: klar als gesperrt melden, der Kunde
+// fügt den Inhalt selbst ein (siehe pageFromManualContent). Kein Umgehen der Sperre.
+
+/** Die Seite blockt automatische Abrufe (Bot-Schutz/Firewall). `reason` nur für Logs. */
+export class ScrapeBlockedError extends Error {
+  constructor(
+    public readonly url: string,
+    public readonly reason: string
+  ) {
+    super(
+      "Diese Website blockt automatische Abrufe (Bot-Schutz). Öffne die Seite im Browser und füge ihren Inhalt beim Projekt ein."
+    );
+    this.name = "ScrapeBlockedError";
+  }
+}
+
+/** Die Seite antwortet mit einem Fehlerstatus (z. B. 404, 500). */
+export class ScrapeHttpError extends Error {
+  constructor(
+    public readonly url: string,
+    public readonly status: number
+  ) {
+    super(`Die Seite antwortet mit Fehler ${status}. Bitte Adresse prüfen oder Inhalt einfügen.`);
+    this.name = "ScrapeHttpError";
+  }
+}
+
+const BLOCK_MARKERS: RegExp[] = [
+  /<title>\s*(just a moment|attention required|access denied|einen moment|ddos-guard|checking your browser)/i,
+  /challenges\.cloudflare\.com|cf-browser-verification|cf_chl_|__cf_chl/i,
+  /sucuri website firewall|incapsula incident|_incapsula_resource|px-captcha|captcha-delivery\.com/i,
+];
+
+/** Erkennt Bot-Sperren an Status, Kopfzeilen und typischen Warteseiten. Rein, ohne Netz (testbar). */
+export function detectBlock(status: number, headers: Headers, html: string): string | null {
+  const mitigated = headers.get("cf-mitigated");
+  if (mitigated) return `cf-mitigated: ${mitigated}`;
+  const head = html.slice(0, 20_000);
+  for (const re of BLOCK_MARKERS) if (re.test(head)) return `Warteseite (${re.source.slice(0, 40)})`;
+  if (status === 429) return "HTTP 429";
+  if (
+    (status === 401 || status === 403 || status === 503) &&
+    /cloudflare|captcha|firewall|bot/i.test(`${headers.get("server") ?? ""} ${head}`)
+  ) {
+    return `HTTP ${status} mit Bot-Schutz`;
+  }
+  return null;
+}
+
+const PAGE_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (compatible; CompetitorAnalyzer/1.0)",
+  Accept: "text/html,application/xhtml+xml",
+  "Accept-Language": "de,en;q=0.9",
+};
+
+/** Lädt HTML einer Seite; wirft ScrapeBlockedError bzw. ScrapeHttpError statt Warte-/Fehlerseiten zu liefern. */
+export async function fetchPageHtml(url: string, timeoutMs = 15000): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await safeFetch(url, { signal: controller.signal, headers: PAGE_HEADERS });
+    const html = await readCapped(res);
+    const blocked = detectBlock(res.status, res.headers, html);
+    if (blocked) throw new ScrapeBlockedError(url, blocked);
+    if (res.status >= 400) throw new ScrapeHttpError(url, res.status);
+    return html;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function readCapped(res: Response): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return await res.text();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new SsrfBlockedError(`Antwort überschreitet Limit von ${MAX_RESPONSE_BYTES} Bytes.`);
+      }
+      chunks.push(value);
+    }
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf-8");
+}
+
+export type Reachability = { url: string; state: "ok" | "blocked" | "unreachable"; message: string };
+
+/** Vorab-Prüfung vor dem Start (kein KI-Aufruf, kein Kontingent): erreichbar, gesperrt oder nicht erreichbar. */
+export async function checkReachable(url: string): Promise<Reachability> {
+  try {
+    await fetchPageHtml(url, 10000);
+    return { url, state: "ok", message: "erreichbar" };
+  } catch (err) {
+    if (err instanceof ScrapeBlockedError) return { url, state: "blocked", message: err.message };
+    if (err instanceof ScrapeHttpError || err instanceof SsrfBlockedError) {
+      return { url, state: "unreachable", message: err.message };
+    }
+    return {
+      url,
+      state: "unreachable",
+      message: "Die Seite ist nicht erreichbar (Zeitüberschreitung oder Verbindungsfehler).",
+    };
+  }
+}
+
+/** Höchstlänge für eingefügten Inhalt (Zeichen). */
+export const MAX_MANUAL_CONTENT = 200_000;
+
+/**
+ * Baut eine ScrapedPage aus vom Kunden eingefügtem Inhalt: HTML (Quelltext oder gespeicherte Seite) wird wie
+ * eine abgerufene Seite ausgewertet; reiner Text wird in Absätze und Überschriften-Kandidaten zerlegt.
+ * Ruft nichts aus dem Netz ab (die Seite ist ja gesperrt).
+ */
+export async function pageFromManualContent(url: string, content: string): Promise<ScrapedPage> {
+  const raw = content.slice(0, MAX_MANUAL_CONTENT);
+  if (/<(html|body|head|h1|h2|p|div)[\s>]/i.test(raw)) return parsePage(url, raw, { network: false });
+  const lines = raw
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const paragraphs = lines.filter((l) => l.length > 30).slice(0, 15);
+  // Kurze Zeilen ohne Satzende gelten als Überschriften (typisch beim Kopieren aus dem Browser).
+  const headlines = lines.filter((l) => l.length >= 3 && l.length <= 80 && !/[.!?:,;]$/.test(l)).slice(0, 20);
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const html = `<html><head><title>${esc(headlines[0] ?? url)}</title></head><body>${headlines
+    .map((h) => `<h2>${esc(h)}</h2>`)
+    .join("")}${paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}</body></html>`;
+  const page = await parsePage(url, html, { network: false });
+  return { ...page, fullText: lines.join(" ").slice(0, 8000) };
+}
+
 /**
  * Fetches a URL and returns structured page content.
  */
 export async function scrapePage(url: string): Promise<ScrapedPage> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const html = await fetchPageHtml(url);
+  return parsePage(url, html, { network: true });
+}
 
-  let html = "";
-  try {
-    html = await safeFetchText(url, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; CompetitorAnalyzer/1.0)",
-        Accept: "text/html,application/xhtml+xml",
-        "Accept-Language": "de,en;q=0.9",
-      },
-    });
-  } finally {
-    clearTimeout(timeout);
-  }
-
+/** Wertet HTML aus. `network: false` = keine Folgeabrufe (Sitemap), z. B. für eingefügten Inhalt. */
+export async function parsePage(url: string, html: string, opts: { network: boolean }): Promise<ScrapedPage> {
   const $ = cheerio.load(html);
   const baseUrl = resolveBaseUrl(url, $);
 
@@ -421,7 +550,7 @@ export async function scrapePage(url: string): Promise<ScrapedPage> {
     jsonLd: jsonLd.slice(0, 10),
   };
 
-  const sitemapUrls = await fetchSitemapUrls(baseUrl).catch(() => []);
+  const sitemapUrls = opts.network ? await fetchSitemapUrls(baseUrl).catch(() => []) : [];
   const brandColors = extractBrandColors($);
   const logoUrl = detectLogoUrl($, baseUrl, images);
 
@@ -570,8 +699,10 @@ function summarizeParagraphs(page: ScrapedPage, maxChars = 1200): string | null 
   return text.length > 0 ? text : null;
 }
 
-export async function scrapeOwnSite(url: string): Promise<OwnSiteContent> {
-  const home = await scrapePage(url);
+export async function scrapeOwnSite(url: string, manualContent?: string | null): Promise<OwnSiteContent> {
+  // Eingefügter Inhalt (Seite gesperrt): nur die Startseite, keine Unterseiten-Abrufe.
+  const manual = !!manualContent?.trim();
+  const home = manual ? await pageFromManualContent(url, manualContent ?? "") : await scrapePage(url);
   let origin: string;
   try {
     origin = new URL(home.url).origin;
@@ -583,7 +714,7 @@ export async function scrapeOwnSite(url: string): Promise<OwnSiteContent> {
   const servicesUrl = findSubpageUrl(home, origin, SERVICES_KEYWORDS);
   const contactUrl = findSubpageUrl(home, origin, CONTACT_KEYWORDS);
 
-  const subpageUrls = Array.from(new Set([aboutUrl, servicesUrl, contactUrl].filter((u): u is string => !!u))).slice(
+  const subpageUrls = (manual ? [] : Array.from(new Set([aboutUrl, servicesUrl, contactUrl].filter((u): u is string => !!u)))).slice(
     0,
     MAX_OWN_SITE_SUBPAGES
   );

@@ -85,6 +85,13 @@
       "when": 1795951988898,
       "tag": "0011_benchmarks",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1796232248665,
+      "tag": "0012_manual_content",
+      "breakpoints": true
     }
   ]
 }

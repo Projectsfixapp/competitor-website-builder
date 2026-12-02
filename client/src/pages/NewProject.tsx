@@ -1,5 +1,6 @@
 import AppLayout from "@/components/AppLayout";
 import { AuthDialog } from "@/components/AuthDialog";
+import { BlockedPagesPanel, type PageProblem } from "@/components/BlockedPagesPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,10 +72,15 @@ export default function NewProject() {
   const [accentColors, setAccentColors] = useState<string[]>([DEFAULT_ACCENT_COLORS[0]!]);
   const [logoFile, setLogoFile] = useState<PendingFile | null>(null);
   const [imageFiles, setImageFiles] = useState<PendingFile[]>([]);
+  // Vorabprüfung: Zustand je URL und vom Kunden eingefügter Inhalt für gesperrte Seiten.
+  const [checks, setChecks] = useState<Record<string, { state: "ok" | "blocked" | "unreachable"; message: string }>>({});
+  const [manual, setManual] = useState<Record<string, string>>({});
+  const [checking, setChecking] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const imagesInputRef = useRef<HTMLInputElement>(null);
 
   const quotaQuery = trpc.demo.quota.useQuery();
+  const checkMutation = trpc.projects.checkUrls.useMutation();
   const quotaExhausted = Boolean(quotaQuery.data?.limited && quotaQuery.data.remaining === 0);
   const createMutation = trpc.projects.create.useMutation({
     onSuccess: ({ projectId }) => {
@@ -164,7 +170,33 @@ export default function NewProject() {
     setImageFiles((prev) => [...prev, ...read]);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  /** Seiten mit Problem (gesperrt/nicht erreichbar), die aktuell im Formular stehen. */
+  const problemsFor = (map: typeof checks): PageProblem[] => {
+    const list: PageProblem[] = [];
+    if (hasOwnSite) {
+      const c = map[ownSiteTrimmed];
+      if (c && c.state !== "ok") list.push({ url: ownSiteTrimmed, state: c.state, message: c.message, role: "own" });
+    }
+    for (const u of Array.from(new Set(validUrls))) {
+      const c = map[u];
+      if (c && c.state !== "ok") list.push({ url: u, state: c.state, message: c.message, role: "competitor" });
+    }
+    return list;
+  };
+  const problems = problemsFor(checks);
+
+  const removeProblem = (p: PageProblem) => {
+    if (p.role === "own") {
+      setOwnSiteUrl("");
+      if (colorMode === "extract") setColorMode("manual");
+    } else {
+      const next = urls.filter((u) => u.trim() !== p.url);
+      setUrls(next.length > 0 ? next : [""]);
+    }
+    setManual(({ [p.url]: _drop, ...rest }) => rest);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectName.trim()) {
       toast.error("Bitte gib einen Projektnamen ein.");
@@ -178,10 +210,44 @@ export default function NewProject() {
       toast.error("Gib deine eigene Website an, um Farben von dort zu übernehmen.");
       return;
     }
+    // Vorabprüfung (ohne KI, ohne Kontingent): blockt eine Seite automatische Abrufe, fragen wir nach dem Inhalt,
+    // statt einen Lauf mit leerer oder falscher Grundlage zu verbrauchen.
+    const all = Array.from(new Set([...(hasOwnSite ? [ownSiteTrimmed] : []), ...validUrls]));
+    const unchecked = all.filter((u) => !checks[u]);
+    let current = checks;
+    if (unchecked.length > 0) {
+      setChecking(true);
+      try {
+        const { results } = await checkMutation.mutateAsync({ urls: unchecked });
+        current = { ...checks };
+        for (const r of results) current[r.url] = { state: r.state, message: r.message };
+        setChecks(current);
+      } catch (err) {
+        // Prüfung nicht möglich (z. B. gedrosselt): nicht blockieren, der Lauf meldet Probleme selbst.
+        console.warn("URL-Prüfung fehlgeschlagen", err);
+      } finally {
+        setChecking(false);
+      }
+    }
+    const open = problemsFor(current).filter((p) => !manual[p.url]?.trim());
+    if (open.length > 0) {
+      toast.error(
+        open.length === 1
+          ? "Eine Seite können wir nicht automatisch lesen. Bitte Inhalt einfügen oder die Seite weglassen."
+          : `${open.length} Seiten können wir nicht automatisch lesen. Bitte Inhalt einfügen oder weglassen.`
+      );
+      document.getElementById("blocked-title")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    const manualContents = all
+      .filter((u) => manual[u]?.trim() && current[u] && current[u]!.state !== "ok")
+      .map((u) => ({ url: u, content: manual[u]! }));
+
     createMutation.mutate({
       name: projectName.trim(),
       competitorUrls: validUrls,
       ownSiteUrl: hasOwnSite ? ownSiteTrimmed : undefined,
+      manualContents: manualContents.length > 0 ? manualContents : undefined,
       llmProvider,
       colorMode,
       ...(colorMode === "manual" ? { backgroundColor, accentColors } : {}),
@@ -554,6 +620,13 @@ export default function NewProject() {
             </div>
           </div>
 
+          <BlockedPagesPanel
+            problems={problems}
+            content={manual}
+            onContent={(url, text) => setManual((m) => ({ ...m, [url]: text }))}
+            onRemove={removeProblem}
+          />
+
           {/* Info Box */}
           <div className="bg-accent/5 border border-accent/20 rounded-xl p-4">
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -582,9 +655,14 @@ export default function NewProject() {
             type="submit"
             size="lg"
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-            disabled={quotaExhausted || createMutation.isPending || validUrls.length === 0 || !projectName.trim()}
+            disabled={quotaExhausted || checking || createMutation.isPending || validUrls.length === 0 || !projectName.trim()}
           >
-            {createMutation.isPending ? (
+            {checking ? (
+              <>
+                <Loader2 size={16} className="mr-2 animate-spin" />
+                Prüfe, ob alle Seiten lesbar sind…
+              </>
+            ) : createMutation.isPending ? (
               <>
                 <Loader2 size={16} className="mr-2 animate-spin" />
                 Erstelle Projekt…

@@ -3,6 +3,7 @@ import {
   int,
   json,
   longtext,
+  mediumtext,
   mysqlEnum,
   mysqlTable,
   text,
@@ -66,6 +67,8 @@ export const projects = mysqlTable("projects", {
     servicesText: string | null;
     contactInfo: Record<string, string> | null;
   }>(),
+  // Vom Kunden eingefügter Inhalt der eigenen Seite, wenn sie automatische Abrufe blockt (Bot-Schutz).
+  ownSiteManualContent: mediumtext("ownSiteManualContent"),
   uploadedLogoUrl: varchar("uploadedLogoUrl", { length: 2048 }),
   uploadedImageUrls: json("uploadedImageUrls").$type<string[]>(),
   errorMessage: text("errorMessage"),
@@ -84,6 +87,8 @@ export const competitorUrls = mysqlTable("competitor_urls", {
   url: text("url").notNull(),
   title: text("title"),
   scrapedContent: text("scrapedContent"),
+  // Vom Kunden eingefügter Inhalt, wenn die Seite automatische Abrufe blockt (Bot-Schutz). Ersetzt den Abruf.
+  manualContent: mediumtext("manualContent"),
   scrapedAt: timestamp("scrapedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });

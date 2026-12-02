@@ -105,6 +105,7 @@ export type CreateProjectInput = {
   backgroundColor: string | null;
   accentColors: string[] | null;
   ownSiteUrl: string | null;
+  ownSiteManualContent?: string | null;
   uploadedLogoUrl: string | null;
   uploadedImageUrls: string[] | null;
 };
@@ -122,6 +123,7 @@ export async function createProject(input: CreateProjectInput) {
     backgroundColor: input.backgroundColor,
     accentColors: input.accentColors,
     ownSiteUrl: input.ownSiteUrl,
+    ownSiteManualContent: input.ownSiteManualContent ?? null,
     uploadedLogoUrl: input.uploadedLogoUrl,
     uploadedImageUrls: input.uploadedImageUrls,
   });
@@ -236,11 +238,15 @@ export async function deleteProject(id: number) {
 
 // ─── Competitor URLs ──────────────────────────────────────────────────────────
 
-export async function insertCompetitorUrls(projectId: number, urls: string[]) {
+export async function insertCompetitorUrls(
+  projectId: number,
+  urls: string[],
+  manualContent: Record<string, string> = {}
+) {
   const db = await getDb();
   if (!db) throw new Error("DB not available");
   for (const url of urls) {
-    await db.insert(competitorUrls).values({ projectId, url });
+    await db.insert(competitorUrls).values({ projectId, url, manualContent: manualContent[url] ?? null });
   }
 }
 

@@ -20,7 +20,7 @@ export class SsrfBlockedError extends Error {}
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
 const ALLOWED_PORTS = new Set(["", "80", "443"]);
 const MAX_REDIRECTS = 5;
-const MAX_RESPONSE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const IPV4_BLOCKED_RANGES: Array<[string, number]> = [
   ["0.0.0.0", 8],

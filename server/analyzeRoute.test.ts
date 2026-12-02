@@ -18,9 +18,13 @@ vi.mock("./_core/auth", () => ({ auth: authMock }));
 
 const scrapePageMock = vi.fn();
 const scrapeOwnSiteMock = vi.fn();
+const pageFromManualMock = vi.fn();
 vi.mock("./scraper", () => ({
+  MAX_MANUAL_CONTENT: 200_000,
+  checkReachable: vi.fn(),
   scrapePage: (...args: unknown[]) => scrapePageMock(...args),
   scrapeOwnSite: (...args: unknown[]) => scrapeOwnSiteMock(...args),
+  pageFromManualContent: (...args: unknown[]) => pageFromManualMock(...args),
 }));
 
 const runBenchmarkMock = vi.fn();
@@ -322,7 +326,7 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
     const { req, res } = createMockReqRes();
     await handleAnalyzeRequest(req, res);
 
-    expect(scrapeOwnSiteMock).toHaveBeenCalledWith("https://own.example");
+    expect(scrapeOwnSiteMock.mock.calls[0]?.[0]).toBe("https://own.example");
     expect(dbMock.updateProjectOwnSiteData).toHaveBeenCalledWith(1, ownSiteContent);
     expect(resolveThemeMock).toHaveBeenCalledWith(
       expect.objectContaining({ colorMode: "manual" }),
@@ -395,6 +399,38 @@ describe("handleAnalyzeRequest (E2E pipeline orchestration)", () => {
     expect((warning?.data as { message: string }).message).toContain("SSRF");
     expect(events.some((e) => e.event === "done")).toBe(true); // still completed overall
     expect(dbMock.updateProjectStatus).not.toHaveBeenCalledWith(1, "error", expect.anything());
+  });
+
+  it("nutzt eingefügten Inhalt statt Abruf, wenn die Seite gesperrt ist (Bot-Schutz)", async () => {
+    dbMock.getCompetitorUrlsByProject.mockResolvedValue([
+      { id: 1, projectId: 1, url: "https://a.example", title: null, scrapedContent: null, manualContent: "Horizontalsperre\nWir sanieren Keller seit 1990 in der ganzen Region.", scrapedAt: null, createdAt: new Date() },
+      { id: 2, projectId: 1, url: "https://b.example", title: null, scrapedContent: null, manualContent: null, scrapedAt: null, createdAt: new Date() },
+    ]);
+    pageFromManualMock.mockImplementation(async (url: string) => makePage({ url, title: "Horizontalsperre" }));
+    dbMock.getProjectById.mockResolvedValue({ ...BASE_PROJECT, ownSiteUrl: "https://own.example", ownSiteManualContent: "Eigener Text" });
+
+    const { req, res, getEvents } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+
+    expect(pageFromManualMock).toHaveBeenCalledWith("https://a.example", expect.stringContaining("Horizontalsperre"));
+    expect(scrapePageMock).not.toHaveBeenCalledWith("https://a.example");
+    expect(scrapePageMock).toHaveBeenCalledWith("https://b.example");
+    expect(scrapeOwnSiteMock).toHaveBeenCalledWith("https://own.example", "Eigener Text");
+    expect(getEvents().some((e) => e.event === "done")).toBe(true);
+  });
+
+  it("gesperrte Seite: Warnung nennt den Bot-Schutz ohne „Error:“-Präfix", async () => {
+    const blocked = new Error("Diese Website blockt automatische Abrufe (Bot-Schutz).");
+    scrapePageMock.mockImplementation(async (url: string) => {
+      if (url === "https://a.example") throw blocked;
+      return makePage({ url });
+    });
+    const { req, res, getEvents } = createMockReqRes();
+    await handleAnalyzeRequest(req, res);
+    const warning = getEvents().find((e) => e.event === "warning");
+    expect((warning?.data as { message: string }).message).toBe(
+      "Konnte nicht gelesen werden: Diese Website blockt automatische Abrufe (Bot-Schutz)."
+    );
   });
 
   it("emits an error event and marks the project as errored when every scrape fails", async () => {
