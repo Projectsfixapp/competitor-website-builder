@@ -376,8 +376,25 @@ const PAGE_HEADERS = {
   "Accept-Language": "de,en;q=0.9",
 };
 
-/** Lädt HTML einer Seite; wirft ScrapeBlockedError bzw. ScrapeHttpError statt Warte-/Fehlerseiten zu liefern. */
+/** Pause vor dem zweiten Versuch bei einer Sperre (ms). Exportiert nur für Tests. */
+export const BLOCK_RETRY = { delayMs: 1500 };
+
+/**
+ * Lädt HTML einer Seite; wirft ScrapeBlockedError bzw. ScrapeHttpError statt Warte-/Fehlerseiten zu liefern.
+ * Cloudflare sperrt Rechenzentrums-Adressen oft nur zeitweise (gemessen BKM 02.12.: 403, dann 200, 200).
+ * Deshalb bei einer Sperre genau ein normaler zweiter Abruf nach kurzer Pause; kein Umgehen der Sperre.
+ */
 export async function fetchPageHtml(url: string, timeoutMs = 15000): Promise<string> {
+  try {
+    return await fetchPageHtmlOnce(url, timeoutMs);
+  } catch (err) {
+    if (!(err instanceof ScrapeBlockedError)) throw err;
+    await new Promise((r) => setTimeout(r, BLOCK_RETRY.delayMs));
+    return await fetchPageHtmlOnce(url, timeoutMs);
+  }
+}
+
+async function fetchPageHtmlOnce(url: string, timeoutMs: number): Promise<string> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {

@@ -10,6 +10,7 @@ vi.mock("./_core/ssrf", () => ({
 
 import { clientIp, GLOBAL_LIMIT, PER_CLIENT_LIMIT, resetCheckBudget, takeCheckBudget } from "./checkBudget";
 import {
+  BLOCK_RETRY,
   checkReachable,
   detectBlock,
   pageFromManualContent,
@@ -44,11 +45,28 @@ describe("detectBlock (rein)", () => {
   });
 });
 
+BLOCK_RETRY.delayMs = 1;
+
 describe("scrapePage: Warteseiten werden nicht mehr als Inhalt übernommen", () => {
   beforeEach(() => safeFetchMock.mockReset());
 
+  it("zeitweise Sperre: zweiter Abruf liefert die echte Seite (gemessen BKM: 403, dann 200)", async () => {
+    safeFetchMock
+      .mockResolvedValueOnce(res(CF_CHALLENGE, 403, { "cf-mitigated": "challenge" }))
+      .mockResolvedValueOnce(res(NORMAL));
+    const page = await scrapePage("https://www.bkm-rhein-neckar.de/");
+    expect(page.title).toBe("Mustermann Bau");
+    expect(safeFetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("404 wird nicht wiederholt", async () => {
+    safeFetchMock.mockImplementation(async () => res("<html>weg</html>", 404));
+    await expect(scrapePage("https://x.example/alt")).rejects.toBeInstanceOf(ScrapeHttpError);
+    expect(safeFetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("Cloudflare-Sperre → ScrapeBlockedError (früher: Titel „Just a moment…“ als Inhalt)", async () => {
-    safeFetchMock.mockResolvedValue(res(CF_CHALLENGE, 403, { "cf-mitigated": "challenge", server: "cloudflare" }));
+    safeFetchMock.mockImplementation(async () => res(CF_CHALLENGE, 403, { "cf-mitigated": "challenge", server: "cloudflare" }));
     await expect(scrapePage("https://www.bkm-rhein-neckar.de/")).rejects.toBeInstanceOf(ScrapeBlockedError);
   });
 
@@ -71,7 +89,9 @@ describe("checkReachable", () => {
   it("liefert ok / blocked / unreachable, nie Seiteninhalt", async () => {
     safeFetchMock.mockResolvedValueOnce(res(NORMAL));
     expect(await checkReachable("https://ok.example")).toEqual({ url: "https://ok.example", state: "ok", message: "erreichbar" });
-    safeFetchMock.mockResolvedValueOnce(res(CF_CHALLENGE, 403, { "cf-mitigated": "challenge" }));
+    safeFetchMock
+      .mockResolvedValueOnce(res(CF_CHALLENGE, 403, { "cf-mitigated": "challenge" }))
+      .mockResolvedValueOnce(res(CF_CHALLENGE, 403, { "cf-mitigated": "challenge" }));
     expect((await checkReachable("https://cf.example")).state).toBe("blocked");
     safeFetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
     expect((await checkReachable("https://down.example")).state).toBe("unreachable");
