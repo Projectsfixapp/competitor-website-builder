@@ -1,10 +1,12 @@
 /**
- * assets/site.js: vanilla, ohne Abhängigkeiten, ohne CDN, bewusst klein (Budget < 8 KB).
+ * assets/site.js: vanilla, ohne Abhängigkeiten, ohne CDN, bewusst klein (Budget < 12 KB, siehe DECISIONS D-010).
  *  (a) Reveal-on-scroll per IntersectionObserver
  *  (b) Scroll-Story: Fortschritt 0..1 aus der Scrollposition (rAF), gepinnt per CSS position:sticky,
  *      Szenen sind eine reine Funktion von p, also vorwärts und rückwärts identisch. Kein Scroll-Hijack.
  *  (c) Header-Schatten/Schrumpfen, mobiles Menü (aria-expanded, Escape, Klick außerhalb)
  *  (d) Parallax, seitlich driftende Bildstrecke, hochzählende Kennzahlen (nur bei erlaubter Bewegung)
+ *  (e) Scroll-Fortschritt, Hintergrund-Motiv-Parallax, Hero-Ausblenden beim Scrollen (eine rAF-Schleife mit (d))
+ *  (f) Zeiger-Effekte nur bei feinem Zeiger: Hero-Licht, 3D-Karten-Neigung, magnetische Buttons
  * FAQ ist natives <details> und braucht kein JS. Bei prefers-reduced-motion bleibt alles statisch.
  */
 export const SITE_JS = `(function(){
@@ -107,10 +109,15 @@ var gals=qa("[data-gallery]").map(function(el){
   var vp=el.querySelector(".gallery__viewport");
   return{el:el,vp:vp,track:el.querySelector("[data-gallery-track]")};
 });
+var prog=d.querySelector("[data-progress]"),bgfx=d.querySelector("[data-bgfx]"),hero=d.querySelector("[data-hero]");
 var fxLive=false,fxBusy=false;
 function fx(){
   fxBusy=false;
   var vh=w.innerHeight||root.clientHeight;
+  var sh=root.scrollHeight-vh,sp=sh>0?clamp((w.pageYOffset||root.scrollTop)/sh,0,1).toFixed(4):"0";
+  if(prog)prog.style.setProperty("--sp",sp);
+  if(bgfx)bgfx.style.setProperty("--sp",sp);
+  if(hero){var hr=hero.getBoundingClientRect();hero.style.setProperty("--hp",clamp(-hr.top/(hr.height||1),0,1).toFixed(3))}
   par.forEach(function(o){
     var r=o.el.getBoundingClientRect();
     if(r.bottom<-80||r.top>vh+80)return;
@@ -130,7 +137,7 @@ function fx(){
 }
 function fxTick(){if(!fxBusy){fxBusy=true;raf(fx)}}
 function fxSync(){
-  var want=!reduce.matches&&(par.length||gals.length);
+  var want=!reduce.matches&&(par.length||gals.length||prog||bgfx||hero);
   gals.forEach(function(g){
     g.el.classList.toggle("gallery--live",!reduce.matches);
     if(g.vp){if(reduce.matches)g.vp.setAttribute("tabindex","0");else g.vp.removeAttribute("tabindex")}
@@ -141,6 +148,37 @@ function fxSync(){
 gals.forEach(function(g){if(g.vp){g.vp.setAttribute("role","group");g.vp.setAttribute("aria-label","Bildergalerie")}});
 if(reduce.addEventListener)reduce.addEventListener("change",fxSync);
 fxSync();
+
+/* Zeiger-Effekte (nur feiner Zeiger, nur erlaubte Bewegung): Hero-Licht, Karten-Neigung, magnetische Buttons */
+var fine=mq("(hover: hover) and (pointer: fine)");
+function pt(el,f,out){
+  el.addEventListener("pointermove",function(e){
+    if(reduce.matches||!fine.matches)return;
+    var r=el.getBoundingClientRect();
+    f((e.clientX-r.left)/(r.width||1),(e.clientY-r.top)/(r.height||1),r);
+  },{passive:true});
+  el.addEventListener("pointerleave",out,{passive:true});
+}
+var sv=function(el,k,v){el.style.setProperty(k,v)};
+if(hero)pt(hero,function(x,y){sv(hero,"--hx",(x*100).toFixed(1)+"%");sv(hero,"--hy",(y*100).toFixed(1)+"%");hero.classList.add("is-lit")},function(){hero.classList.remove("is-lit")});
+qa(".card").forEach(function(c){
+  pt(c,function(x,y){
+    sv(c,"--mx",(x*100).toFixed(1)+"%");sv(c,"--my",(y*100).toFixed(1)+"%");
+    sv(c,"--rx",((.5-y)*8).toFixed(2)+"deg");sv(c,"--ry",((x-.5)*10).toFixed(2)+"deg");
+    c.classList.add("is-tilt");
+  },function(){c.classList.remove("is-tilt");sv(c,"--rx","0deg");sv(c,"--ry","0deg")});
+});
+qa(".btn--primary,.btn--accent,.btn--light").forEach(function(b){
+  pt(b,function(x,y,r){sv(b,"--bx",((x-.5)*r.width*.16).toFixed(1)+"px");sv(b,"--by",((y-.5)*r.height*.32).toFixed(1)+"px")},
+  function(){sv(b,"--bx","0px");sv(b,"--by","0px")});
+});
+
+/* Motiv-Animation im Hero pausiert, solange der Hero nicht sichtbar ist (spart Rechenzeit) */
+var ml=qa("[data-motif-layer]");
+if(ml.length&&"IntersectionObserver" in w){
+  var mio=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle("is-paused",!e.isIntersecting)})});
+  ml.forEach(function(el){mio.observe(el)});
+}
 
 /* Kennzahlen zählen hoch; der endgültige Text ist immer exakt der belegte Wert */
 var cnt=qa("[data-count]");

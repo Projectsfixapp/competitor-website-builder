@@ -99,8 +99,11 @@ export function resolveIconName(name: string | undefined): string {
   return "sparkle";
 }
 
-/** Fertiges, dekoratives `<svg>` (aria-hidden). */
+/**
+ * Fertiges, dekoratives `<svg>` (aria-hidden). Jede Form trägt pathLength="1", damit css.ts den Strich
+ * beim Einblenden „zeichnen" kann (stroke-dashoffset 1 → 0), unabhängig von der echten Pfadlänge.
+ */
 export function icon(name: string | undefined, className = "icon"): string {
-  const body = P[resolveIconName(name)];
+  const body = P[resolveIconName(name)].replace(/<(path|circle|rect|polyline|line|ellipse)\b/g, '<$1 pathLength="1"');
   return `<svg class="${className}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
 }

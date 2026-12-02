@@ -65,3 +65,11 @@ Format: ID · Datum · Entscheidung · Begründung · Status (entschieden / Vors
 - Live-Schlüssel werden ohne `STRIPE_ALLOW_LIVE=true` abgelehnt.
 - Umkehr „Betreuung inkl. Download": nur `OFFER_TO_KIND` + Download-Prüfung ändern, kein Schema.
 - **Offen:** echte Stripe-Testkeys, MySQL-Lauf der Migration 0009, Browser-Test der Sandbox, Rennfall refund-vor-completed, AGB/Widerruf (Anwalt).
+
+## D-010 · 02.12.2026 · Wow-Motion: Gewerk-Motiv + interaktive Bausteine
+- Auslöser: Testkunde (Projekt 8) meldet schwaches Design, kaum Animation. Dennis: „jedes Mal Wow-Effekt", hochwertige animierte Buttons/Karten/Icons, Hintergrund-Scroll-Animation passend zum Gewerk.
+- Gewerk-Motiv (`server/site/motif.ts`) wird **aus den Modelltexten abgeleitet** (Marke ×3, Titel, H1, Keywords): water, electric, flame, build, green, sonst aurora. Kein neues Modellfeld, SiteModel-Version bleibt 1, Build bleibt deterministisch (Zufall mit Startwert = Markenname).
+- Hero: Wort-für-Wort-Einblendung (Text 1:1 im DOM), Motiv-Ebene, Licht am Zeiger, Scroll-Hinweis, Ausblenden beim Scrollen. Seite: fixierte Motiv-Ebene mit Scroll-Parallax, Fortschrittsbalken. Buttons: Glanz, magnetisch, Füll-Hover. Karten: 3D-Neigung + Lichtkegel. Icons zeichnen sich (pathLength=1). Schritte, Titel-Akzent, Bild-Vorhang.
+- Regeln: nur transform/opacity/clip-path/stroke-dashoffset, alles hinter `prefers-reduced-motion: no-preference`, Zeiger-Effekte nur bei feinem Zeiger, Deko `aria-hidden`, ohne JS alles sichtbar.
+- **JS-Budget 8 → 12 KB** (Ist 8,7 KB). Bewusst: eine Datei, keine Abhängigkeit, kein CDN.
+- Bestehende Builds (z. B. Projekt 8) bleiben eingefroren; sie bekommen das nur durch einen neuen Lauf (SiteModel wird nicht gespeichert, Ticket offen).

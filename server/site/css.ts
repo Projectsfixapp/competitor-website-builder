@@ -60,21 +60,25 @@ main:focus{outline:none}
 .section__intro{margin-top:1.1rem}
 
 /* Buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:50px;padding:.85rem 1.6rem;border-radius:999px;border:1.5px solid transparent;font-weight:650;font-size:1rem;line-height:1.2;text-decoration:none;cursor:pointer;transition:transform .25s var(--ease),box-shadow .25s var(--ease),background-color .2s,color .2s,border-color .2s}
-.btn:active{transform:translateY(0) scale(.98)}
+.btn{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:.6rem;min-height:50px;padding:.85rem 1.6rem;border-radius:999px;border:1.5px solid transparent;font-weight:650;font-size:1rem;line-height:1.2;text-decoration:none;cursor:pointer;translate:var(--bx,0px) var(--by,0px);transition:transform .25s var(--ease),translate .35s var(--ease),box-shadow .25s var(--ease),background-color .2s,background-size .45s var(--ease),color .25s,border-color .2s}
+.btn:active{transform:translateY(0) scale(.97)}
+/* Glanzstreifen: läuft beim Hover einmal über den Button (nur transform, liegt unter dem Text) */
+.btn--primary::after,.btn--accent::after,.btn--light::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(105deg,transparent 32%,color-mix(in srgb,#fff 55%,transparent) 50%,transparent 68%);transform:translateX(-115%);pointer-events:none}
+.btn--primary:hover::after,.btn--accent:hover::after,.btn--light:hover::after{transform:translateX(115%);transition:transform .8s var(--ease)}
 .btn--primary{background:var(--primary);color:var(--on-primary);box-shadow:0 10px 24px -10px var(--primary)}
-.btn--primary:hover{transform:translateY(-2px);box-shadow:0 16px 30px -12px var(--primary);text-decoration:none}
-.btn--ghost{border-color:var(--text);color:var(--text);background:transparent}
-.btn--ghost:hover{background:var(--surface-2);text-decoration:none}
+.btn--primary:hover{transform:translateY(-2px);box-shadow:0 18px 34px -12px var(--primary);text-decoration:none}
+/* Konturbuttons füllen sich beim Hover von links (background-size, Text wechselt die Farbe) */
+.btn--ghost{border-color:var(--text);color:var(--text);background:linear-gradient(var(--text),var(--text)) no-repeat left center/0% 100%}
+.btn--ghost:hover{background-size:100% 100%;color:var(--bg);text-decoration:none}
 .btn--light{background:#fff;color:var(--dark)}
-.btn--light:hover{transform:translateY(-2px);text-decoration:none}
+.btn--light:hover{transform:translateY(-2px);text-decoration:none;box-shadow:0 18px 36px -16px rgba(0,0,0,.45)}
 .btn--accent{background:var(--accent-on-dark);color:var(--dark);box-shadow:0 14px 34px -12px var(--accent-on-dark)}
-.btn--accent:hover{transform:translateY(-2px);text-decoration:none;box-shadow:0 20px 40px -12px var(--accent-on-dark)}
-.btn--outline-light{border-color:color-mix(in srgb,#fff 70%,transparent);color:#fff;background:color-mix(in srgb,#fff 6%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.btn--outline-light:hover{background:#fff;color:var(--dark);text-decoration:none}
+.btn--accent:hover{transform:translateY(-2px);text-decoration:none;box-shadow:0 22px 44px -12px var(--accent-on-dark)}
+.btn--outline-light{border-color:color-mix(in srgb,#fff 70%,transparent);color:#fff;background:linear-gradient(#fff,#fff) no-repeat left center/0% 100%,color-mix(in srgb,#fff 6%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.btn--outline-light:hover{background-size:100% 100%,auto;color:var(--dark);text-decoration:none}
 .btn--sm{min-height:42px;padding:.55rem 1.15rem;font-size:.95rem}
-.btn .icon{transition:transform .25s var(--ease)}
-.btn:hover .icon{transform:translateX(3px)}
+.btn .icon{transition:transform .3s var(--ease)}
+.btn:hover .icon{transform:translateX(4px)}
 
 /* Header: schrumpft beim Scrollen */
 .site-header{position:sticky;top:0;z-index:100;background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid transparent;transition:border-color .25s,box-shadow .25s}
@@ -128,7 +132,7 @@ html:not(.js) .nav__cta{margin-top:0}
 .page-head+.section{padding-top:clamp(24px,3vw,48px)}
 
 /* Hero: Unterseiten = split (Text + Bild) */
-.hero--split{position:relative;padding-block:clamp(40px,7vw,104px) clamp(56px,8vw,120px);background:radial-gradient(60% 70% at 92% 0%,color-mix(in srgb,var(--accent) 17%,transparent),transparent 70%),radial-gradient(55% 60% at 0% 12%,color-mix(in srgb,var(--primary) 12%,transparent),transparent 72%)}
+.hero--split{position:relative;isolation:isolate;overflow:clip;padding-block:clamp(40px,7vw,104px) clamp(56px,8vw,120px);background:radial-gradient(60% 70% at 92% 0%,color-mix(in srgb,var(--accent) 17%,transparent),transparent 70%),radial-gradient(55% 60% at 0% 12%,color-mix(in srgb,var(--primary) 12%,transparent),transparent 72%)}
 .hero__grid{display:grid;gap:clamp(36px,5vw,72px);align-items:center}
 .hero--split .hero__title{font-size:clamp(2.3rem,1.4rem + 3.8vw,4.4rem);letter-spacing:-.034em;line-height:1.04;font-weight:760;max-width:19ch}
 .hero--split.hero--long .hero__title{font-size:clamp(2.1rem,1.3rem + 3vw,3.6rem);max-width:24ch}
@@ -161,14 +165,33 @@ html:not(.js) .nav__cta{margin-top:0}
 .hero--immersive .hero__lead{margin-top:1.6rem;max-width:56ch;font-size:clamp(1.1rem,1rem + .5vw,1.4rem);line-height:1.55;color:color-mix(in srgb,#fff 90%,transparent)}
 .hero--immersive .hero__actions{margin-top:2.4rem}
 .hero--immersive :focus-visible{outline-color:#fff}
+/* Überschrift Wort für Wort: jedes Wort steigt aus einer Maske auf (Text bleibt im DOM unverändert lesbar) */
+.w{display:inline-block;overflow:clip;vertical-align:top;padding-bottom:.14em;margin-bottom:-.14em}
+.w__i{display:inline-block}
+/* Licht folgt dem Mauszeiger (nur feiner Zeiger, gesetzt von site.js) */
+.hero__glow{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .6s var(--ease);background:radial-gradient(560px circle at var(--hx,70%) var(--hy,30%),color-mix(in srgb,var(--accent-on-dark) 30%,transparent),transparent 62%)}
+.hero--split .hero__glow{background:radial-gradient(520px circle at var(--hx,70%) var(--hy,30%),color-mix(in srgb,var(--accent) 20%,transparent),transparent 62%)}
+.hero.is-lit .hero__glow{opacity:1}
+/* Scroll-Hinweis unten im immersiven Hero */
+.hero__cue{position:absolute;left:50%;bottom:24px;width:26px;height:42px;margin-left:-13px;border:2px solid color-mix(in srgb,#fff 70%,transparent);border-radius:14px;display:none}
+.hero__cue-dot{display:block;width:4px;height:8px;margin:7px auto 0;border-radius:2px;background:#fff}
+@media (min-height:640px) and (min-width:700px){.hero__cue{display:block}}
 @media (prefers-reduced-motion:no-preference){
-  .hero--immersive .hero__copy>*{animation:heroIn 1s var(--ease) both}
-  .hero--immersive .hero__copy>:nth-child(2){animation-delay:.1s}
-  .hero--immersive .hero__copy>:nth-child(3){animation-delay:.2s}
-  .hero--immersive .hero__copy>:nth-child(4){animation-delay:.3s}
+  .hero__copy>:not(.hero__title){animation:heroIn 1s var(--ease) both}
+  .hero__copy>.hero__lead{animation-delay:.4s}
+  .hero__copy>.hero__actions{animation-delay:.58s}
+  .hero__title .w__i{animation:wIn 1s var(--ease) calc(.1s + var(--w,0) * 60ms) both}
   .hero--img .hero__bgimg{animation:kb 2.8s var(--ease) both}
+  .hero__media{animation:mediaIn 1.2s var(--ease) .2s both}
+  .hero__cue-dot{animation:cue 1.9s ease-in-out 1.6s infinite}
+  .hero--immersive .btn--accent::after{animation:shine 6s ease-in-out 2.4s infinite}
+  html.js .hero--immersive .hero__inner{transform:translate3d(0,calc(var(--hp,0) * -90px),0);opacity:calc(1 - var(--hp,0) * .9)}
   @keyframes heroIn{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+  @keyframes wIn{from{transform:translate3d(0,110%,0) rotate(6deg)}to{transform:none}}
   @keyframes kb{from{scale:1.1}to{scale:1}}
+  @keyframes mediaIn{from{opacity:0;transform:translate3d(0,40px,0) scale(.94) rotate(-1.5deg)}to{opacity:1;transform:none}}
+  @keyframes cue{0%{transform:none;opacity:1}70%{transform:translateY(14px);opacity:0}100%{transform:none;opacity:0}}
+  @keyframes shine{0%,78%{transform:translateX(-115%)}100%{transform:translateX(115%)}}
 }
 
 /* Parallax (nur mit JS und erlaubter Bewegung): Bild leicht überdimensioniert, Versatz aus site.js */
@@ -191,11 +214,17 @@ ${gridCss()}
 /* Karten */
 .card{position:relative;padding:clamp(24px,2.6vw,38px);background:var(--card-bg);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:translate .35s var(--ease),box-shadow .35s var(--ease),border-color .35s}
 .card::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:var(--accent);transform:scaleX(0);transform-origin:left center;transition:transform .5s var(--ease)}
-.card:hover{translate:0 -6px;box-shadow:var(--shadow-md);border-color:color-mix(in srgb,var(--accent) 40%,var(--border))}
+.card:hover{translate:0 -6px;box-shadow:0 26px 54px -26px color-mix(in srgb,var(--primary) 48%,transparent),var(--shadow-md);border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
 .card:hover::before{transform:scaleX(1)}
+/* Lichtkegel folgt dem Zeiger (--mx/--my aus site.js), Inhalt liegt darüber */
+.card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .4s var(--ease);background:radial-gradient(380px circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--accent) 20%,transparent),transparent 48%)}
+.card:hover::after{opacity:1}
+.card>*{position:relative;z-index:1}
 .card__top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem}
-.card__icon{display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:var(--surface-2);color:var(--link);transition:background-color .3s,color .3s}
-.card:hover .card__icon{background:var(--primary);color:var(--on-primary)}
+.card__icon{display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,var(--surface-2),color-mix(in srgb,var(--accent) 24%,var(--surface-2)));color:var(--link);transition:background-color .3s,color .3s,transform .5s cubic-bezier(.16,1,.3,1),box-shadow .4s var(--ease)}
+.card:hover .card__icon{background:var(--primary);color:var(--on-primary);transform:rotate(-8deg) scale(1.1);box-shadow:0 14px 26px -12px var(--primary)}
+.card__no{transition:color .3s,opacity .3s}
+.card:hover .card__no{color:var(--link);opacity:1}
 .card__icon .icon{width:27px;height:27px}
 .card__no{font-family:var(--font-display);font-size:.9rem;font-weight:700;letter-spacing:.08em;color:var(--muted);opacity:.7}
 .card__title{font-size:clamp(1.2rem,1.1rem + .4vw,1.45rem);letter-spacing:-.015em;margin-bottom:.65rem}
@@ -231,7 +260,8 @@ ${gridCss()}
 .faq__a p+p{margin-top:.8em}
 @media (prefers-reduced-motion:no-preference){.faq__item[open] .faq__a{animation:faqIn .4s var(--ease)}@keyframes faqIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}}
 
-/* CTA */
+/* CTA: weicher Lichtfleck wandert durch das Panel */
+.cta__panel::before{content:"";position:absolute;left:-14%;top:-55%;width:58%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--primary) 55%,transparent),transparent);pointer-events:none}
 .cta__panel{position:relative;overflow:clip;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:1.75rem;padding:clamp(36px,6.5vw,92px);border-radius:calc(var(--radius) + 12px);background:radial-gradient(70% 120% at 100% 0%,color-mix(in srgb,var(--accent-on-dark) 34%,transparent),transparent 65%),var(--dark);color:var(--on-dark);box-shadow:var(--shadow-lg)}
 .cta__panel::after{content:"";position:absolute;right:-8%;bottom:-40%;width:46%;aspect-ratio:1;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--accent-on-dark) 35%,transparent);box-shadow:0 0 0 38px color-mix(in srgb,var(--accent-on-dark) 6%,transparent),0 0 0 90px color-mix(in srgb,var(--accent-on-dark) 4%,transparent);pointer-events:none}
 .cta__copy,.cta__panel .btn{position:relative;z-index:1}
@@ -355,11 +385,79 @@ ${gridCss()}
   @media (max-width:899px){.story--live .story__scene{grid-template-columns:1fr;gap:16px}.story--live .story__media{order:-1}.story--live .story__media .frame{height:min(30vh,280px);height:min(30svh,280px)}.story--live .story__title{font-size:clamp(1.5rem,1.2rem + 2vw,2rem)}}
 }
 
+/* Scroll-Fortschritt (oben) und Gewerk-Motiv im Seitenhintergrund (fixiert, dezent, unter dem Inhalt) */
+.progress{display:none}
+.bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;color:var(--link);opacity:.075}
+.bgfx .mf{position:absolute;left:0;top:0;width:100%;height:135%}
+.hero__motif{position:absolute;inset:0;z-index:-1;pointer-events:none;color:var(--accent-on-dark);opacity:.6;mix-blend-mode:screen}
+.hero--split .hero__motif{color:var(--accent);opacity:.3;mix-blend-mode:normal;-webkit-mask-image:linear-gradient(100deg,transparent 0%,transparent 30%,#000 70%);mask-image:linear-gradient(100deg,transparent 0%,transparent 30%,#000 70%)}
+.mf{display:block;width:100%;height:100%;fill:currentColor;stroke:currentColor;stroke-width:1.5}
+.mf .m-rise,.mf .m-fall{transform:translate(var(--x),var(--y0)) scale(var(--s))}
+.mf .m-fall path+path{stroke-width:1}
+.mf .m-drift{stroke-width:2;opacity:.55}
+.mf .m-trace{opacity:.3}
+.mf .m-pulse{stroke-width:2.6;stroke-dasharray:.07 .93;opacity:.95}
+.mf .m-blink{opacity:.5}
+.mf .m-grid{stroke-width:1;opacity:.28}
+.mf .m-draw{stroke-width:2.2}
+.mf .m-flicker{opacity:.09;transform-box:fill-box;transform-origin:center}
+.mf .m-float{opacity:.32;transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:no-preference){
+  html.js .progress{display:block;position:fixed;left:0;right:0;top:0;height:3px;z-index:200;pointer-events:none;background:linear-gradient(90deg,var(--accent),var(--primary));transform-origin:left center;transform:scaleX(var(--sp,0))}
+  html.js .bgfx .mf{transform:translate3d(0,calc(var(--sp,0) * -26%),0);will-change:transform}
+  .mf .m-rise{animation:m-rise var(--t) linear var(--d) infinite}
+  .mf .m-fall{animation:m-fall var(--t) linear var(--d) infinite}
+  .mf .m-drift{animation:m-drift var(--t) linear infinite}
+  .mf .m-pulse{animation:m-pulse var(--t) linear var(--d) infinite}
+  .mf .m-blink{animation:m-blink 2.4s ease-in-out var(--d) infinite}
+  .mf .m-draw{stroke-dasharray:1;animation:m-draw var(--t) var(--ease) var(--d) infinite}
+  .mf .m-flicker{animation:m-flicker var(--t) ease-in-out var(--d) infinite}
+  .mf .m-float{animation:m-float var(--t) ease-in-out var(--d) infinite alternate}
+  .is-paused .mf *{animation-play-state:paused}
+  .cta__panel::before{animation:ctaDrift 14s ease-in-out infinite alternate}
+  @keyframes m-rise{0%{transform:translate(var(--x),860px) scale(var(--s));opacity:0}12%,85%{opacity:1}100%{transform:translate(calc(var(--x) + var(--dx)),-60px) scale(var(--s));opacity:0}}
+  @keyframes m-fall{0%{transform:translate(var(--x),-60px) rotate(0deg) scale(var(--s));opacity:0}10%,88%{opacity:1}100%{transform:translate(calc(var(--x) + var(--dx) + 140px),860px) rotate(300deg) scale(var(--s));opacity:0}}
+  @keyframes m-drift{to{transform:translateX(-400px)}}
+  @keyframes m-pulse{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes m-blink{0%,100%{opacity:.2}50%{opacity:1}}
+  @keyframes m-draw{0%{stroke-dashoffset:1}40%,70%{stroke-dashoffset:0}100%{stroke-dashoffset:-1}}
+  @keyframes m-flicker{0%,100%{opacity:.06;transform:scale(1)}50%{opacity:.13;transform:scale(1.08)}}
+  @keyframes m-float{to{transform:translate(var(--fx),var(--fy)) scale(1.12)}}
+  @keyframes ctaDrift{to{transform:translate3d(70%,45%,0) scale(1.25)}}
+  @keyframes iconDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+
+  /* Icons zeichnen sich beim Einblenden selbst; beim Karten-Hover erneut */
+  html.js .reveal .icon :is(path,circle,rect,polyline,line,ellipse){stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.3s var(--ease) calc(.25s + min(var(--i,0),4) * 90ms)}
+  html.js .reveal.is-in .icon :is(path,circle,rect,polyline,line,ellipse){stroke-dashoffset:0}
+  .card:hover .card__icon .icon :is(path,circle,rect,polyline,line,ellipse){stroke-dasharray:1;animation:iconDraw .9s var(--ease)}
+
+  /* Karten: 3D-Neigung zum Zeiger (Werte aus site.js), beim Verlassen weich zurück */
+  html.js .card.reveal.is-in{transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+  html.js .card.is-tilt{transition:transform .14s linear,translate .35s var(--ease),box-shadow .35s var(--ease),border-color .35s}
+
+  /* Abschnittstitel: Akzentlinie wächst beim Einblenden */
+  html.js .reveal .section__title::after{transform:scaleX(0);transition:transform .9s var(--ease) .3s}
+  html.js .reveal.is-in .section__title::after{transform:none}
+
+  /* Schritte: Nummer wächst ein, Verbindungslinie zeichnet sich */
+  html.js .step.reveal .step__num{transform:scale(.4);opacity:0;transition:transform .8s cubic-bezier(.16,1,.3,1) calc(.15s + min(var(--i,0),4) * 110ms),opacity .4s calc(.15s + min(var(--i,0),4) * 110ms)}
+  html.js .step.reveal.is-in .step__num{transform:none;opacity:1}
+  html.js .step.reveal::after{transform:scaleX(0);transform-origin:left center;transition:transform 1.1s var(--ease) calc(.5s + min(var(--i,0),4) * 110ms)}
+  html.js .step.reveal.is-in::after{transform:none}
+
+  /* Bilder neben Text: Vorhang öffnet sich von unten */
+  html.js .tm__media.reveal .frame{clip-path:inset(100% 0 0 0 round var(--radius));transition:clip-path 1.2s var(--ease) .15s}
+  html.js .tm__media.reveal.is-in .frame{clip-path:inset(0 0 0 0 round var(--radius))}
+}
+.section__head .section__title::after,.tm__copy .section__title::after{content:"";display:block;width:72px;height:4px;margin-top:.55em;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--primary));transform-origin:left center}
+.step__num{transition:box-shadow .3s var(--ease)}
+.step:hover .step__num{box-shadow:0 0 0 8px color-mix(in srgb,var(--primary) 16%,transparent),0 8px 20px -8px var(--primary)}
+
 /* Reveal-on-scroll: Startzustand nur mit JS und nur bei erlaubter Bewegung (ohne JS ist alles sichtbar) */
 @media (prefers-reduced-motion:no-preference){
   html.js .reveal{opacity:0;transform:translateY(18px);transition:opacity .5s var(--ease),transform .5s var(--ease),translate .35s var(--ease),box-shadow .35s var(--ease),border-color .35s;transition-delay:calc(min(var(--i,0),4) * 60ms),calc(min(var(--i,0),4) * 60ms),0s,0s,0s}
   html.js .reveal.is-in{opacity:1;transform:none}
 }
-@media print{.site-header,.nav-toggle,.skip-link{display:none}.reveal{opacity:1!important;transform:none!important}.story__track{height:auto!important}.story__sticky{position:static!important;height:auto!important}}
+@media print{.site-header,.nav-toggle,.skip-link,.progress,.bgfx,.hero__motif,.hero__glow,.hero__cue{display:none}.reveal{opacity:1!important;transform:none!important}.story__track{height:auto!important}.story__sticky{position:static!important;height:auto!important}}
 `;
 }

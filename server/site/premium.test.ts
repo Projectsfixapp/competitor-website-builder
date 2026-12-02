@@ -250,7 +250,7 @@ describe("Rhythmus, Kennzahlen, Logo", () => {
     expect(c.lastIndexOf("@media (prefers-reduced-motion:no-preference)", idx)).toBeGreaterThan(c.lastIndexOf("}\n", idx - 2) - 400);
     const g = c.indexOf(".gallery--live .gallery__track{");
     expect(c.slice(c.lastIndexOf("@media", g), g)).toContain("no-preference");
-    expect(SITE_JS).toContain("!reduce.matches&&(par.length||gals.length)");
+    expect(SITE_JS).toContain("!reduce.matches&&(par.length||gals.length||prog||bgfx||hero)");
     expect(SITE_JS).toContain('"tabindex","0"');
   });
 

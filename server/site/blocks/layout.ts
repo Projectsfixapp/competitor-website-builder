@@ -2,6 +2,7 @@ import type { SiteModel, SitePage } from "../../../shared/siteModel";
 import { escapeAttr, escapeHtml } from "../escape";
 import { icon } from "../icons";
 import { assetHref, routeHref } from "../links";
+import { detectMotif, motifSvg } from "../motif";
 import { contactRows, telHref } from "./contact";
 import { type RenderCtx, imgHtml } from "./context";
 import { hasLeadingHero, renderBlocks } from "./index";
@@ -97,8 +98,9 @@ export function renderDocument({ ctx, headTags, themeColor }: DocumentParts): st
   const css = assetHref(page.slug, "assets/site.css");
   const js = assetHref(page.slug, "assets/site.js");
   const lead = hasLeadingHero(page);
+  const motif = detectMotif(model);
   return `<!doctype html>
-<html lang="${escapeAttr(model.locale)}">
+<html lang="${escapeAttr(model.locale)}" data-motif="${motif}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -110,6 +112,8 @@ ${headTags}
 </head>
 <body>
 <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+<div class="progress" aria-hidden="true" data-progress></div>
+<div class="bgfx" aria-hidden="true" data-bgfx>${motifSvg(motif, "bg", model.brand.name)}</div>
 ${renderHeader(ctx)}
 <main id="inhalt" tabindex="-1">
 ${renderBreadcrumb(ctx)}
