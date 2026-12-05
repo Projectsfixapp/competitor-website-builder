@@ -45,6 +45,11 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerAnalysisRoute(app);
+  // D-014: fertige Motor-Ergebnisse übernehmen (nur wenn MOTOR_JOBS_DIR gesetzt)
+  void import("../motor/motorJobs").then(async ({ startMotorPoller }) => {
+    const { saveSiteBuild, updateProjectStatus } = await import("../db");
+    startMotorPoller({ saveSiteBuild, updateProjectStatus });
+  });
   registerAccessLinkRoute(app);
 
   // Health check endpoint (used by docker-compose and deploy.sh)

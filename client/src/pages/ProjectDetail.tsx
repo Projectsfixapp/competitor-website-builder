@@ -86,7 +86,8 @@ export default function ProjectDetail() {
     { id: projectId },
     {
       enabled: !!projectId,
-      refetchInterval: false,
+      // D-014: Der Motor baut im Hintergrund – Status regelmäßig nachladen, bis die Vorschau da ist.
+      refetchInterval: (q) => (q.state.data?.project.status === "generating" ? 30_000 : false),
       // NOT_FOUND ist endgueltig (fehlt oder kein Zugriff) - nicht dreimal wiederholen.
       retry: (count, err) => err?.data?.code !== "NOT_FOUND" && count < 3,
     }
@@ -281,7 +282,12 @@ export default function ProjectDetail() {
             {/* Progress Bar */}
             <div className="space-y-2">
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>{sseStatus?.message ?? "Warte auf Start…"}</span>
+                <span>
+                  {sseStatus?.message ??
+                    (project.status === "generating"
+                      ? "Ihre Website wird im Meisterwerk-Verfahren gebaut und geprüft (ca. 1–3 Stunden). Die Vorschau erscheint hier automatisch."
+                      : "Warte auf Start…")}
+                </span>
                 <span>{sseStatus?.progress ?? 0}%</span>
               </div>
               <div className="h-1.5 bg-secondary rounded-full overflow-hidden">

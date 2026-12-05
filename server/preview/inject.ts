@@ -55,6 +55,12 @@ export function rewriteCssUrls(css: string, prefix: string): string {
   return css.replace(/url\(\s*(["']?)\/(?!\/)/gi, `url($1${prefix}`);
 }
 
+/** Läuft vor allen Seitenskripten: legt fetch("/x") und XHR auf "/x" unter das Token-Präfix (D-014, Chat/Kalender). */
+export const FETCH_BASE_SCRIPT = `(function(){var m=location.pathname.match(/^\\/preview\\/[^\\/]+\\//);if(!m)return;var b=m[0];
+function fix(u){return typeof u==="string"&&u.charAt(0)==="/"&&u.charAt(1)!=="/"&&u.indexOf(b)!==0?b+u.slice(1):u}
+var f=window.fetch;if(f)window.fetch=function(i,o){return f.call(this,typeof i==="string"?fix(i):i,o)};
+var x=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(me,u){arguments[1]=fix(u);return x.apply(this,arguments)};})();`;
+
 /** Injiziert Overlay + Schutzskript vor </body>. `nonce` nur im Legacy-Modus (CSP ohne 'unsafe-inline'). */
 export function injectPreview(html: string, opts: { prefix: string; nonce?: string }): string {
   const rewritten = rewriteRootRelative(html, opts.prefix);
@@ -62,7 +68,12 @@ export function injectPreview(html: string, opts: { prefix: string; nonce?: stri
   const block =
     `<style${nonceAttr}>${OVERLAY_CSS}</style>${OVERLAY_HTML}<script${nonceAttr}>${PREVIEW_SCRIPT}</script>`;
   const idx = rewritten.toLowerCase().lastIndexOf("</body>");
-  return idx === -1 ? rewritten + block : rewritten.slice(0, idx) + block + rewritten.slice(idx);
+  const mitBlock = idx === -1 ? rewritten + block : rewritten.slice(0, idx) + block + rewritten.slice(idx);
+  const kopf = `<script${nonceAttr}>${FETCH_BASE_SCRIPT}</script>`;
+  const h = mitBlock.search(/<head[^>]*>/i);
+  if (h === -1) return kopf + mitBlock;
+  const ende = mitBlock.indexOf(">", h) + 1;
+  return mitBlock.slice(0, ende) + kopf + mitBlock.slice(ende);
 }
 
 /**

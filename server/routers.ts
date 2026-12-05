@@ -448,6 +448,7 @@ function scrapeErrorText(err: unknown): string {
 import { analyzeCompetitors, resolveTheme } from "./pipeline";
 import { buildSiteFromAnalysis } from "./site/buildFromAnalysis";
 import { runBenchmark, type ExternalTarget } from "./benchmark";
+import { motorAktiv, motorJobAnlegen } from "./motor/motorJobs";
 
 /** Extracted from registerAnalysisRoute so it can be unit/e2e-tested directly with mock req/res, without spinning up a real Express server. */
 export async function handleAnalyzeRequest(
@@ -640,6 +641,33 @@ export async function handleAnalyzeRequest(
       message: "Analyse abgeschlossen.",
       progress: 65,
     });
+
+    // ── D-014: Meisterwerk-Motor statt Compiler (Regel R1: nichts unter BWA-Niveau ausliefern) ──
+    if (motorAktiv()) {
+      await updateProjectStatus(projectId, "generating");
+      const job = await motorJobAnlegen(
+        {
+          projekt_id: projectId,
+          firma: project.name,
+          eigene_url: project.ownSiteUrl ?? null,
+          mitbewerber_urls: urlRows.map((r) => r.url),
+          kundenwunsch: project.customerBrief ?? null,
+          designstil: isDesignStyleChoice(project.designStyle) ? project.designStyle : "auto",
+          analyse_app: insights,
+        },
+        { logo: project.uploadedLogoUrl ?? null, bilder: project.uploadedImageUrls ?? [] }
+      );
+      console.log(`[motor] Projekt ${projectId}: Job ${job} angelegt`);
+      send("status", {
+        step: "generating",
+        message:
+          "Ihre Website wird jetzt im Meisterwerk-Verfahren gebaut und von uns geprüft (ca. 1–3 Stunden). " +
+          "Sie können diese Seite schließen – die Vorschau erscheint hier, sobald sie die Qualitätsprüfung bestanden hat.",
+        progress: 70,
+      });
+      send("done", { projectId, motor: true });
+      return;
+    }
 
     // ── Step 3: Generation ────────────────────────────────────────────────
     await updateProjectStatus(projectId, "generating");

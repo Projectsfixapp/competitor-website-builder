@@ -1,0 +1,56 @@
+# cwb-motor auf Server 3 (MOTOR_PLAN.md). Start:
+#   docker compose -p cwb-motor -f /opt/bau/cwb-motor/docker-compose.yml up -d --build
+# Motor haengt NUR am internen Netz (kein Internet, kein 10.0.0.0/24, keine anderen Container).
+# Ausgehend nur ueber den Proxy, der ausschliesslich api.anthropic.com durchlaesst.
+services:
+  proxy:
+    build: ./proxy
+    image: cwb-motor-proxy:1
+    container_name: cwb-motor-proxy
+    restart: unless-stopped
+    networks: [intern, aussen]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+
+  # Holt alte Kundenseite + Mitbewerber (Internet ja, Zugangsdaten nein).
+  sammler:
+    build: ./sammler
+    image: cwb-motor-sammler:1
+    container_name: cwb-motor-sammler
+    restart: unless-stopped
+    networks: [aussen]
+    volumes:
+      - /opt/bau/cwb/jobs:/jobs
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 128
+
+  motor:
+    build: .
+    image: cwb-motor:1
+    container_name: cwb-motor
+    restart: unless-stopped
+    depends_on: [proxy]
+    networks: [intern]
+    env_file: [/opt/bau/cwb/motor.env]
+    environment:
+      HTTPS_PROXY: http://cwb-motor-proxy:8888
+      HTTP_PROXY: http://cwb-motor-proxy:8888
+      NO_PROXY: localhost,127.0.0.1
+      MOTOR_ZEITLIMIT: "5400"
+      MOTOR_NACHBESSERN: "2"
+    volumes:
+      - /opt/bau/cwb/jobs:/jobs
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    shm_size: 1gb
+    cpus: 4
+    mem_limit: 7g
+    pids_limit: 1024
+
+networks:
+  intern:
+    internal: true
+  aussen: {}
