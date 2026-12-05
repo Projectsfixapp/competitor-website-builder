@@ -2,6 +2,18 @@
 
 Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
 
+## Stand 05.12.2026 15:05 — UMZUG AUF SERVER 3 (live)
+- **Live läuft jetzt auf S3** (`server3`, 204.168.186.126, **aarch64**). Öffentliche URL unverändert `https://cwb-62-238-48-172.sslip.io`, Caddy auf S2 → `10.0.0.3:3520`.
+- Betrieb: `docker compose -p cwb -f /opt/bau/cwb/docker-compose.yml --env-file /opt/bau/cwb/cwb.env up -d` (Kopie im Repo `deploy/s3/`). Secrets nur `/opt/bau/cwb/cwb.env` (600). DB `127.0.0.1:3313` auf S3.
+- Quellstand: Commit `c58933a` (= Quellstand des S2-Images, Bauzeit 1 min nach Commit), Image `cwb-app:c58933a` **auf S3 nativ gebaut**. Repo-Arbeitskopie: `/opt/bau/competitor-website-builder` (aus git-Bundle, alle Branches inkl. `bau/meisterwerk-20261203`).
+- 🪤 **S2 = x86_64, S3 = aarch64.** Images per `docker save/load` von S2 laufen auf S3 nicht (`exec format error`). Immer auf S3 bauen.
+- Daten: mysqldump 14:00 UTC, Zeilenzählung aller 12 Tabellen S2 = S3 identisch (`deploy/s3/zaehle.sh`), 18 Upload-Dateien beidseitig. Kontingent nach Umzug 2/15 belegt.
+- Gegenprobe: öffentlich `/api/health` 200 und `/` 200, während S2-`cwb-app` gestoppt ist → Antwort kommt von S3. Andere Domains auf S2-Caddy nach Reload unverändert erreichbar.
+- 🪤 Die Caddy-Falle vom 28.11. ist überholt: Caddy wurde am 28.11. neu gestartet und lädt `/etc/caddy/Caddyfile` (Host = Container, md5 gleich, laufende Konfig = adaptierte Datei). Umstellskript `/opt/arbeit/caddy-cwb-s3.sh` auf S2 (schreibt in place, Inode bleibt).
+- **Rückweg:** S2 `ssh s2 'sh /opt/arbeit/caddy-cwb-s3.sh zurueck && docker start cwb-db cwb-app'`. Achtung: S2-Daten = Stand 05.12. 14:00 UTC, neuere S3-Daten vorher zurückkopieren. S2-Container/Volumes nur gestoppt, nicht gelöscht. Caddy-Sicherung `Caddyfile.vor-cwb-s3-20261205-140102`.
+- **Ausfall:** 13:55–13:57 (erster Versuch, ARM-Abbruch, S2 sofort wieder an) und 14:00–14:01 UTC.
+- **Nächster Schritt (Dennis 05.12.):** Claude-Code-Motor auf S3 (headless, Abo-Login auf S3 — Dennis' Entscheidung, Risiko Verbraucher-AGB benannt), Skill `website-meisterwerk` + Werkzeuge, Meisterwerk-Branch als Gerüst/Fallback. Messlatte = BWA Heckmann.
+
 ## Stand 27.11.2026 22:10
 - **Branch:** `feat/geo-seo-plattform` (von `main` @ `31ccb87`), noch kein Commit.
 - **Baseline gemessen:** `npx tsc --noEmit` exit 0 · `npx vitest run` 6 Dateien, 108/108 grün (Node v25.9.0, pnpm 10.4.1).

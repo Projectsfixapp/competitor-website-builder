@@ -1,0 +1,61 @@
+# Instanz auf Server 3 (seit 05.12.2026, Umzug von Server 2).
+# Start:  docker compose -p cwb -f /opt/bau/cwb/docker-compose.yml --env-file /opt/bau/cwb/cwb.env up -d
+# App nur im privaten Netz 10.0.0.3:3520; öffentlich über Caddy auf Server 2 (jarvis-bridge),
+# Hostname cwb-62-238-48-172.sslip.io unverändert.
+# Image: auf S3 (ARM/aarch64) aus Commit c58933a gebaut = Quellstand des S2-Images (S2 ist x86,
+# dessen Image läuft hier nicht). Bauen: cd /opt/bau/competitor-website-builder && docker build -t cwb-app:c58933a .
+services:
+  db:
+    image: mysql:8.4
+    container_name: cwb-db
+    restart: unless-stopped
+    command: ["--innodb-buffer-pool-size=256M", "--performance-schema=OFF"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: cwb
+      MYSQL_USER: cwb
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - cwb_mysql:/var/lib/mysql
+    ports:
+      - "127.0.0.1:3313:3306"
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    image: cwb-app:c58933a
+    container_name: cwb-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: mysql://cwb:${MYSQL_PASSWORD}@db:3306/cwb
+      JWT_SECRET: ${JWT_SECRET}
+      OWNER_EMAIL: ${OWNER_EMAIL}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ONETIME: ${STRIPE_PRICE_ONETIME:-}
+      STRIPE_PRICE_CARE: ${STRIPE_PRICE_CARE:-}
+      DEMO_RUN_LIMIT: ${DEMO_RUN_LIMIT:-}
+      LLM_CALL_LIMIT: ${LLM_CALL_LIMIT:-}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - cwb_uploads:/app/uploads
+    ports:
+      - "10.0.0.3:3520:3000"
+    mem_limit: 1g
+
+volumes:
+  cwb_mysql:
+  cwb_uploads:
