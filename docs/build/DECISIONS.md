@@ -92,3 +92,11 @@ Format: ID · Datum · Entscheidung · Begründung · Status (entschieden / Vors
 - **Tokenstatistik:** je API-Antwort `tok_in|tok_out|tok_cache_r|tok_cache_w:<modell>` in `usage_counters` (best effort, bricht keinen Lauf ab). Erst ab Deploy c38c6ec gezählt; ältere Läufe haben keine Tokendaten.
 - **Grenze:** Codes liegen nur in `/opt/bau/cwb/cwb.env` und `/root/.cwb-link-*` (600) auf S3, nie im Repo. Wer den Link hat, kann ihn weitergeben; die Grenze sind die Läufe, nicht die Person.
 - **Status:** gebaut, live
+
+## D-013 · 05.12.2026 · Kein Bau unter BWA-Standard (Dennis)
+
+Anlass: Weil-Seite (Projekt 12) mit Compiler-Stil "Minimal" gebaut, obwohl am selben Tag BWA Heckmann
+als Mindeststandard und der Motor als Bauweg festgelegt waren. Ergebnis: kein Wow, verpixelte Fotos,
+falsches Logo, Markenfarbe fehlte. Dennis: der Fehler war das Bauen, nicht das Verschicken.
+Entscheidung: verbindliche Regeln R1–R5 in `CLAUDE.md` im Repo-Wurzelverzeichnis. Unter Standard wird
+nicht gebaut; kann der Stand es nicht, vorher Dennis fragen.
