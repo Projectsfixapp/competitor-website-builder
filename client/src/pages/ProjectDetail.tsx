@@ -1,4 +1,6 @@
 import AppLayout from "@/components/AppLayout";
+import { AuthDialog } from "@/components/AuthDialog";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import {
@@ -78,9 +80,16 @@ export default function ProjectDetail() {
   const projectId = parseInt(params.id ?? "0", 10);
 
   const quotaQuery = trpc.demo.quota.useQuery();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const [authOpen, setAuthOpen] = useState(false);
   const { data, isLoading, refetch } = trpc.projects.get.useQuery(
     { id: projectId },
-    { enabled: !!projectId, refetchInterval: false }
+    {
+      enabled: !!projectId,
+      refetchInterval: false,
+      // NOT_FOUND ist endgueltig (fehlt oder kein Zugriff) - nicht dreimal wiederholen.
+      retry: (count, err) => err?.data?.code !== "NOT_FOUND" && count < 3,
+    }
   );
 
   const [sseStatus, setSseStatus] = useState<SSEStatus | null>(null);
@@ -171,12 +180,31 @@ export default function ProjectDetail() {
   // Vorschau gibt es für Legacy-HTML ODER für einen Compiler-Build
   const hasSite = Boolean(website || data?.build);
 
-  if (isLoading) {
+  if (isLoading || authLoading) {
     return (
       <AppLayout title="Projekt laden…">
         <div className="flex items-center justify-center py-24">
           <Loader2 size={24} className="animate-spin text-muted-foreground" />
         </div>
+      </AppLayout>
+    );
+  }
+
+  if (!project && !isAuthenticated) {
+    return (
+      <AppLayout title="Anmeldung erforderlich">
+        <div className="text-center py-24 text-muted-foreground">
+          <AlertCircle size={40} className="mx-auto mb-4 opacity-30" />
+          <p className="mb-6">Dieses Projekt gehört zu einem Konto. Bitte melde dich an, um es zu sehen.</p>
+          <Button onClick={() => setAuthOpen(true)}>Anmelden</Button>
+        </div>
+        <AuthDialog
+          open={authOpen}
+          onOpenChange={setAuthOpen}
+          title="Anmelden"
+          description="Melde dich mit dem Konto an, dem dieses Projekt gehört."
+          onSuccess={() => void refetch()}
+        />
       </AppLayout>
     );
   }
