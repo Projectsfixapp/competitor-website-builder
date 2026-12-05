@@ -84,3 +84,11 @@ Format: ID · Datum · Entscheidung · Begründung · Status (entschieden / Vors
 - **Altbestand:** Projekte ohne Stil (`designStyle` null) bauen byte-gleich wie vorher (Build-Hashes aller 3 Fixtures vor/nach identisch geprüft, Test „ohne Stil = Basis-CSS").
 - **Ehrliche Grenze:** „Liquid Glass" ist eine CSS-Annäherung (Blur, Sättigung, Lichtkanten, Aurora), keine echte Lichtbrechung. Didot/Bodoni gibt es nicht auf jedem System; Luxury fällt dann auf Palatino/Georgia zurück.
 - **Status:** gebaut
+
+## D-012 · 05.12.2026 · Zugangslinks mit eigenem Kontingent + Tokenstatistik (Dennis)
+- **Auftrag:** neuer Link zum Tool mit 15 freien Durchgängen zum Testen; abends Auswertung Läufe/Tokens/Euro.
+- **Umsetzung:** `ACCESS_LINKS="<code>:<läufe>,…"`, Link `/z/<code>` setzt HttpOnly-Cookie `cwb_zugang` (90 Tage) und leitet auf `/new`. Mit gültigem Code zählt `analysis_runs:<code>`, sonst das globale `DEMO_RUN_LIMIT` (Testkunde unberührt). Unbekannte Codes setzen kein Cookie.
+- **Kostensperre:** `LLM_CALL_LIMIT` global 45 → 150 (deckt 13 Rest-Testkunde + 15 Dennis + 3 intern à ~3 Aufrufe plus Chat-Änderungen). Bleibt die harte Obergrenze.
+- **Tokenstatistik:** je API-Antwort `tok_in|tok_out|tok_cache_r|tok_cache_w:<modell>` in `usage_counters` (best effort, bricht keinen Lauf ab). Erst ab Deploy c38c6ec gezählt; ältere Läufe haben keine Tokendaten.
+- **Grenze:** Codes liegen nur in `/opt/bau/cwb/cwb.env` und `/root/.cwb-link-*` (600) auf S3, nie im Repo. Wer den Link hat, kann ihn weitergeben; die Grenze sind die Läufe, nicht die Person.
+- **Status:** gebaut, live
