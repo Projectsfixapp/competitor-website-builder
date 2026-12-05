@@ -45,6 +45,7 @@ import {
 import { uploadDataUrl } from "./storage";
 import { systemRouter } from "./_core/systemRouter";
 import { demoQuota, releaseAnalysisRun, reserveAnalysisRun } from "./usage";
+import { accessCodeFromCookies } from "./accessLinks";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import type { TrpcContext } from "./_core/context";
 
@@ -73,7 +74,7 @@ export const appRouter = router({
   site: siteRouter,
   /** Demo-/Pitch-Kontingent (DEMO_RUN_LIMIT) für die Oberfläche. */
   demo: router({
-    quota: publicProcedure.query(() => demoQuota()),
+    quota: publicProcedure.query(({ ctx }) => demoQuota(accessCodeFromCookies(ctx.req.headers.cookie))),
   }),
 
   auth: router({
@@ -230,7 +231,7 @@ export const appRouter = router({
         })
       )
       .mutation(async ({ ctx, input }) => {
-        const quota = await demoQuota();
+        const quota = await demoQuota(accessCodeFromCookies(ctx.req.headers.cookie));
         if (quota.limited && quota.remaining === 0) {
           throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Das Kontingent dieser Demo ist ausgeschöpft." });
         }
@@ -482,7 +483,8 @@ export async function handleAnalyzeRequest(
   }
 
   // Demo-Kontingent: Lauf reservieren, bevor irgendetwas Teures passiert.
-  if (!(await reserveAnalysisRun())) {
+  const accessCode = accessCodeFromCookies(req.headers.cookie);
+  if (!(await reserveAnalysisRun(accessCode))) {
     res.status(429).json({
       error: "Das Kontingent dieser Demo ist ausgeschöpft.",
       code: "DEMO_QUOTA",
@@ -493,7 +495,7 @@ export async function handleAnalyzeRequest(
   // P1-05: ein Lauf je Projekt. Läuft bereits / ist fertig -> 409, kein Scraping, kein LLM-Aufruf.
   const claimed = await claimProjectForAnalysis(projectId);
   if (!claimed) {
-    await releaseAnalysisRun();
+    await releaseAnalysisRun(accessCode);
     res.status(409).json({
       error: "Analyse läuft bereits oder ist abgeschlossen.",
       status: project.status,

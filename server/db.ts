@@ -620,6 +620,18 @@ export async function getUsage(name: string): Promise<number> {
   return rows[0]?.count ?? 0;
 }
 
+/** Addiert n auf einen Zähler (Tokenstatistik, ohne Grenze). */
+export async function addUsage(name: string, n: number): Promise<void> {
+  if (!Number.isFinite(n) || n <= 0) return;
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.insert(usageCounters).ignore().values({ name, count: 0 });
+  await db
+    .update(usageCounters)
+    .set({ count: sql`${usageCounters.count} + ${Math.round(n)}` })
+    .where(eq(usageCounters.name, name));
+}
+
 /** Nur für Betreiber-Skript (Reset vor einem Pitch). */
 export async function resetUsage(name: string): Promise<void> {
   const db = await getDb();

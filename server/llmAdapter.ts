@@ -4,7 +4,7 @@
  * Provider is selected per-request via the `provider` parameter.
  */
 
-import { enforceLlmCallBudget } from "./usage";
+import { enforceLlmCallBudget, recordTokenUsage } from "./usage";
 
 export type LLMProvider = "gemini" | "claude";
 
@@ -96,7 +96,12 @@ async function callGemini(messages: LLMMessage[], responseFormat: "json" | "text
 
   const data = (await res.json()) as {
     candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
   };
+  await recordTokenUsage("gemini", {
+    input: data.usageMetadata?.promptTokenCount,
+    output: (data.usageMetadata?.candidatesTokenCount ?? 0) + (data.usageMetadata?.thoughtsTokenCount ?? 0),
+  });
   const candidate = data.candidates?.[0];
   if (candidate?.finishReason === "MAX_TOKENS") throw new LLMTruncatedError("gemini", maxTokens);
   return (candidate?.content?.parts ?? []).map((p) => p.text ?? "").join("");
@@ -140,7 +145,20 @@ async function callClaude(messages: LLMMessage[], responseFormat: "json" | "text
   const data = (await res.json()) as {
     stop_reason?: string;
     content?: Array<{ type: string; text?: string }>;
+    usage?: {
+      input_tokens?: number;
+      output_tokens?: number;
+      cache_read_input_tokens?: number;
+      cache_creation_input_tokens?: number;
+    };
   };
+  // Vor der Abbruchprüfung: auch abgeschnittene Antworten werden berechnet.
+  await recordTokenUsage(body.model, {
+    input: data.usage?.input_tokens,
+    output: data.usage?.output_tokens,
+    cacheRead: data.usage?.cache_read_input_tokens,
+    cacheWrite: data.usage?.cache_creation_input_tokens,
+  });
   if (data.stop_reason === "max_tokens") throw new LLMTruncatedError("claude", maxTokens);
   return (data.content ?? [])
     .filter((c) => c.type === "text")
