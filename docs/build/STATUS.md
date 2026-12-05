@@ -2,6 +2,12 @@
 
 Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
 
+## Stand 05.12.2026 23:30 — Geparkte Domains erkannt (1962e10) LIVE auf S3
+- Scraper wirft `ScrapeParkedError` bei Domain-Verkaufsseiten (Titel nennt Domain + Verkauf, oder Park-Dienst); Vorabpruefung meldet „nicht erreichbar" mit Hinweis. Befund Projekt 8 (tschischka.de).
+- Image `cwb-app:1962e10` auf S3 gebaut, im Builder-Image tsc 0 + vitest 466 gruen. Live: health 200, tschischka.de → unreachable (Verkaufsseite), schimmelfuchs.de → ok, 404-URL → unreachable. Motor-Job p12 lief waehrend des Neustarts weiter (Poller dateibasiert).
+- Rueckweg: `cd /opt/bau/cwb && cp docker-compose.yml.vor-1962e10 docker-compose.yml && docker compose -p cwb -f docker-compose.yml --env-file cwb.env up -d app`.
+- Windows-lokal: 2 Symlink-Tests in `server/motor/motorJobs.test.ts` rot auch ohne diese Aenderung (Windows-Symlinks), unter Linux gruen.
+
 ## Stand 05.12.2026 16:40 — D-011 Kundenwunsch + Designstile LIVE auf S3
 - Commit `a4ce223` (Branch `feat/geo-seo-plattform`, ff aus `feat/designstile-briefing`), Image `cwb-app:a4ce223` auf S3 nativ gebaut, Compose umgestellt.
 - Migration 0013 (`projects.customerBrief`, `projects.designStyle`) über `cwb-builder:a4ce223` + `scripts/migrate.ts` angewandt: Journal 13 → 14, Spalten per information_schema geprüft, 9 Projekte unverändert.
