@@ -2,6 +2,14 @@
 
 Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
 
+## Stand 05.12.2026 16:40 — D-011 Kundenwunsch + Designstile LIVE auf S3
+- Commit `a4ce223` (Branch `feat/geo-seo-plattform`, ff aus `feat/designstile-briefing`), Image `cwb-app:a4ce223` auf S3 nativ gebaut, Compose umgestellt.
+- Migration 0013 (`projects.customerBrief`, `projects.designStyle`) über `cwb-builder:a4ce223` + `scripts/migrate.ts` angewandt: Journal 13 → 14, Spalten per information_schema geprüft, 9 Projekte unverändert.
+- Gemessen: intern + öffentlich `/api/health` 200, `/new` 200, `/style-previews/auto.webp` image/webp 22.352 B (= lokal), Positivkontrolle `/style-previews/gibtsnicht.webp` → text/html. Live-JS enthält „Claude entscheidet", „Deine Wünsche", alter Satz „Heller Hintergrund ist Pflicht" weg.
+- Lokal: tsc 0, vitest 439 grün (vorher 421), Build-Hashes der 3 Fixtures ohne Stil vor/nach identisch; Positivkontrolle (Fehler eingebaut → 2 Tests rot).
+- **Rückweg:** `cd /opt/bau/cwb && cp docker-compose.yml.vor-d011 docker-compose.yml && docker compose -p cwb -f docker-compose.yml --env-file cwb.env up -d app` (Spalten können bleiben, altes Image ignoriert sie). DB-Sicherung vor Migration: `/opt/bau/cwb/cwb-dump-vor-d011-20261205-153126.sql`.
+- **Nicht geprüft:** echter KI-Lauf mit Briefing + „Claude entscheidet" (kostet einen Lauf aus dem Testkunden-Kontingent, Freigabe Dennis). Mobilansicht des Tools: AppLayout hat feste 240-px-Seitenleiste ohne Mobilmodus (vorbestehend, nicht Teil von D-011).
+
 ## Stand 05.12.2026 15:05 — UMZUG AUF SERVER 3 (live)
 - **Live läuft jetzt auf S3** (`server3`, 204.168.186.126, **aarch64**). Öffentliche URL unverändert `https://cwb-62-238-48-172.sslip.io`, Caddy auf S2 → `10.0.0.3:3520`.
 - Betrieb: `docker compose -p cwb -f /opt/bau/cwb/docker-compose.yml --env-file /opt/bau/cwb/cwb.env up -d` (Kopie im Repo `deploy/s3/`). Secrets nur `/opt/bau/cwb/cwb.env` (600). DB `127.0.0.1:3313` auf S3.
