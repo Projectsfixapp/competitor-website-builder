@@ -2,6 +2,7 @@
  * Integration: Analyse-Ergebnis → SiteModel (KI) → SiteArtifact (Compiler).
  * Ersetzt den alten LLM-HTML-Generator (`generateWebsite`) für neue Builds (D-005, D-007).
  */
+import type { DesignStyleChoice } from "@shared/designStyles";
 import type { SiteArtifact } from "@shared/siteModel";
 import type { LLMProvider } from "../llmAdapter";
 import type { CompetitorInsights, ResolvedTheme } from "../pipeline";
@@ -22,11 +23,15 @@ export interface BuildFromAnalysisInput {
   insights: CompetitorInsights;
   theme: ResolvedTheme;
   provider: LLMProvider;
+  /** Freitext-Briefing des Kunden (D-011). */
+  customerBrief?: string | null;
+  /** Designstil oder "auto"; null = Altverhalten ohne Stil. */
+  designStyle?: DesignStyleChoice | null;
 }
 
 export interface BuildFromAnalysisResult {
   artifact: SiteArtifact;
-  generation: Pick<GenerateSiteResult, "removed" | "warnings" | "notes" | "attempts">;
+  generation: Pick<GenerateSiteResult, "removed" | "warnings" | "notes" | "attempts" | "styleDecision">;
   compileWarnings: string[];
 }
 
@@ -79,6 +84,8 @@ export async function buildSiteFromAnalysis(input: BuildFromAnalysisInput): Prom
       imageUrls: usableImageUrls(input.uploadedImageUrls, input.ownSite?.images),
       // Die neue Website ersetzt die bisherige: Canonical/Sitemap gelten für die Kunden-Domain.
       siteUrl: siteUrlFromOwnSite(input.ownSiteUrl),
+      customerBrief: input.customerBrief ?? null,
+      designStyle: input.designStyle ?? null,
     },
     input.provider
   );
@@ -94,6 +101,7 @@ export async function buildSiteFromAnalysis(input: BuildFromAnalysisInput): Prom
       warnings: generation.warnings,
       notes: generation.notes,
       attempts: generation.attempts,
+      styleDecision: generation.styleDecision,
     },
     compileWarnings: report.warnings.map((w) => (typeof w === "string" ? w : JSON.stringify(w))),
   };

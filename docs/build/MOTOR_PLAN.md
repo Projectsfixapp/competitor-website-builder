@@ -35,6 +35,10 @@ Prompt-Injection in einer gescrapten Seite = Befehle auf dem Bauserver. S3 träg
 ## Ablauf
 1. App (Analyse wie heute) schreibt Job: `jobs/<id>/eingabe.json` (Fakten, Leistungen, Farben, Logo,
    eigene Fotos aus dem Upload-Speicher, Mitbewerber-Befunde, Umfang Kern/Voll).
+   **Seit D-011 (05.12.) zusätzlich:** `kundenwunsch` (Freitext, als Evidenz `ev-briefing` nutzbar) und
+   `designstil` (fester Stil oder bei `auto` die Claude-Wahl samt Begründung). Der Motor baut im gewählten
+   Stil; die Stil-Ebene `server/site/styles.ts` ist dafür die Referenz (Farbregeln, Liquid-Glass-Annäherung,
+   System-Fonts), der Motor darf darüber hinausgehen, aber nicht dagegen.
 2. `cwb-motor` holt den nächsten Job (genau einer gleichzeitig, Abo-Limits), startet
    `claude -p` mit Skill `website-meisterwerk` im **Kundenmodus**: keine Rückfragen, keine Mail,
    keine Livegänge, nichts erfinden; Bau → Messung → Nachbessern bis Messlatte oder Zeitlimit.

@@ -92,6 +92,13 @@
       "when": 1796232248665,
       "tag": "0012_manual_content",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1796483934054,
+      "tag": "0013_designstil_briefing",
+      "breakpoints": true
     }
   ]
 }

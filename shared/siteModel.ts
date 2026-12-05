@@ -10,6 +10,7 @@
  * Änderungen an diesem Vertrag: `SITE_MODEL_VERSION` erhöhen und in docs/build/DECISIONS.md vermerken.
  */
 import { z } from "zod";
+import { DESIGN_STYLE_IDS } from "./designStyles";
 
 export const SITE_MODEL_VERSION = 1 as const;
 
@@ -147,6 +148,8 @@ export const siteModelSchema = z.object({
       text: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     }),
     tagline: z.string().max(160).optional(),
+    /** Designstil (D-011). Fehlt = Altbestand, Compiler baut das bisherige Erscheinungsbild unverändert. */
+    style: z.enum(DESIGN_STYLE_IDS).optional(),
   }),
   /** Unternehmensfakten für Impressum, Kontakt und JSON-LD. Jedes gesetzte Feld braucht Evidenz. */
   business: z.object({

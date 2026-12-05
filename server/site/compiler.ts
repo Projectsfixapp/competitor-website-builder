@@ -24,6 +24,7 @@ import { buildCss } from "./css";
 import { SITE_JS } from "./js";
 import { resolveHref } from "./links";
 import { buildHeadTags, buildLlmsTxt, buildRobots, buildSitemap } from "./seo";
+import { buildStyleCss, styleColors } from "./styles";
 
 export interface CompileOptions {
   /** Vorschau-Build: noindex/nofollow, robots Disallow, keine Sitemap, Formulare deaktiviert. */
@@ -132,8 +133,10 @@ export function compileSiteWithReport(input: SiteModel, opts: CompileOptions = {
   ];
   if (hasErrors(issues) || problems.length > 0) throw new SiteCompileError(problems);
 
-  const theme = buildTheme(model.brand.colors);
-  const css = buildCss(theme);
+  // D-011: Designstil. Ohne Stil identische Ausgabe wie vorher (Altbestand byte-gleich).
+  const style = model.brand.style;
+  const theme = buildTheme(styleColors(model.brand.colors, style));
+  const css = buildCss(theme) + buildStyleCss(style);
   const routes = new Set(model.pages.map((p) => p.slug));
   const files: SiteFile[] = [];
 

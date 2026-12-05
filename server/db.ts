@@ -108,6 +108,8 @@ export type CreateProjectInput = {
   ownSiteManualContent?: string | null;
   uploadedLogoUrl: string | null;
   uploadedImageUrls: string[] | null;
+  customerBrief?: string | null;
+  designStyle?: string | null;
 };
 
 export async function createProject(input: CreateProjectInput) {
@@ -126,6 +128,8 @@ export async function createProject(input: CreateProjectInput) {
     ownSiteManualContent: input.ownSiteManualContent ?? null,
     uploadedLogoUrl: input.uploadedLogoUrl,
     uploadedImageUrls: input.uploadedImageUrls,
+    customerBrief: input.customerBrief ?? null,
+    designStyle: input.designStyle ?? null,
   });
   return result[0].insertId as number;
 }

@@ -235,6 +235,27 @@ describe("projects.get", () => {
 });
 
 describe("projects.create", () => {
+  it("speichert Kundenwunsch (getrimmt) und Designstil; Standard ist 'auto' (D-011)", async () => {
+    const db = await import("./db");
+    const spy = vi.mocked(db.createProject);
+    spy.mockClear();
+    const caller = appRouter.createCaller(createAuthContext());
+    await caller.projects.create({ name: "Stil", competitorUrls: ["https://example.com"], customerBrief: "  Ruhig und edel  ", designStyle: "luxury" });
+    expect(spy.mock.calls[0]![0]).toMatchObject({ customerBrief: "Ruhig und edel", designStyle: "luxury" });
+    await caller.projects.create({ name: "Ohne", competitorUrls: ["https://example.com"], customerBrief: "   " });
+    expect(spy.mock.calls[1]![0]).toMatchObject({ customerBrief: null, designStyle: "auto" });
+  });
+
+  it("lehnt unbekannten Designstil und zu langes Briefing ab (D-011)", async () => {
+    const caller = appRouter.createCaller(createAuthContext());
+    await expect(
+      caller.projects.create({ name: "X", competitorUrls: ["https://example.com"], designStyle: "neon" as never })
+    ).rejects.toThrow();
+    await expect(
+      caller.projects.create({ name: "X", competitorUrls: ["https://example.com"], customerBrief: "x".repeat(2001) })
+    ).rejects.toThrow();
+  });
+
   it("erstellt ein Projekt und gibt die projectId zurück", async () => {
     const ctx = createAuthContext();
     const caller = appRouter.createCaller(ctx);

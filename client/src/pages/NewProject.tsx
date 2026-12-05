@@ -4,12 +4,15 @@ import { BlockedPagesPanel, type PageProblem } from "@/components/BlockedPagesPa
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { BACKGROUND_PRESETS, DEFAULT_ACCENT_COLORS } from "@shared/const";
+import { CUSTOMER_BRIEF_MAX, DESIGN_STYLES, type DesignStyleChoice } from "@shared/designStyles";
 import { TRPCClientError } from "@trpc/client";
 import {
   Brain,
+  Check,
   Globe,
   Image as ImageIcon,
   Plus,
@@ -50,6 +53,14 @@ const PROVIDERS: {
   },
 ];
 
+const STYLE_OPTIONS: ReadonlyArray<{ id: DesignStyleChoice; label: string; description: string; dark: boolean }> = [
+  { id: "auto", label: "Claude entscheidet", description: "Passend zu Branche, Wettbewerb und aktuellem Webdesign.", dark: false },
+  ...DESIGN_STYLES,
+];
+
+/** Pfeiltasten in der Stil-Radiogruppe (ARIA-Muster): vor/zurück, umlaufend. */
+const ARROW_STEP: Record<string, number | undefined> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -72,6 +83,8 @@ export default function NewProject() {
   const [accentColors, setAccentColors] = useState<string[]>([DEFAULT_ACCENT_COLORS[0]!]);
   const [logoFile, setLogoFile] = useState<PendingFile | null>(null);
   const [imageFiles, setImageFiles] = useState<PendingFile[]>([]);
+  const [customerBrief, setCustomerBrief] = useState("");
+  const [designStyle, setDesignStyle] = useState<DesignStyleChoice>("auto");
   // Vorabprüfung: Zustand je URL und vom Kunden eingefügter Inhalt für gesperrte Seiten.
   const [checks, setChecks] = useState<Record<string, { state: "ok" | "blocked" | "unreachable"; message: string }>>({});
   const [manual, setManual] = useState<Record<string, string>>({});
@@ -253,6 +266,8 @@ export default function NewProject() {
       ...(colorMode === "manual" ? { backgroundColor, accentColors } : {}),
       logoImage: logoFile ? { dataUrl: logoFile.dataUrl, mimeType: logoFile.mimeType } : undefined,
       images: imageFiles.length > 0 ? imageFiles.map((f) => ({ dataUrl: f.dataUrl, mimeType: f.mimeType })) : undefined,
+      customerBrief: customerBrief.trim() ? customerBrief.trim() : undefined,
+      designStyle,
     });
   };
 
@@ -440,13 +455,120 @@ export default function NewProject() {
             </div>
           </div>
 
+          {/* Kundenwunsch (D-011) */}
+          <div className="card-premium p-6 space-y-4">
+            <div>
+              <h2 className="font-serif text-lg font-semibold mb-1">Deine Wünsche &amp; Besonderheiten</h2>
+              <p className="text-sm text-muted-foreground">
+                Beschreibe, was die neue Website leisten soll: Schwerpunkte, Zielgruppe, Tonalität, Leistungen,
+                die besonders herausstechen sollen, oder was dich an deiner jetzigen Seite stört. Fakten, die du
+                hier nennst (z. B. Gründungsjahr, Einsatzgebiet), dürfen auf der Seite verwendet werden.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="customerBrief" className="text-xs font-medium">
+                Beschreibung (optional)
+              </Label>
+              <Textarea
+                id="customerBrief"
+                value={customerBrief}
+                onChange={(e) => setCustomerBrief(e.target.value.slice(0, CUSTOMER_BRIEF_MAX))}
+                maxLength={CUSTOMER_BRIEF_MAX}
+                rows={5}
+                placeholder="z. B. Familienbetrieb seit 1998, Schwerpunkt Badsanierung im Raum Gießen. Die Seite soll hochwertig und ruhig wirken, Notdienst gut sichtbar, ältere Kundschaft."
+                className="bg-background resize-y"
+                aria-describedby="customerBrief-count"
+              />
+              <p id="customerBrief-count" className="text-[11px] text-muted-foreground text-right">
+                {customerBrief.length} / {CUSTOMER_BRIEF_MAX}
+              </p>
+            </div>
+          </div>
+
+          {/* Designstil (D-011) */}
+          <div className="card-premium p-6 space-y-4">
+            <div>
+              <h2 id="designstil-title" className="font-serif text-lg font-semibold mb-1">Designstil</h2>
+              <p className="text-sm text-muted-foreground">
+                Wähle die Optik deiner neuen Website. Die Bilder zeigen echte Ausgaben unseres Generators.
+                Unsicher? Dann lass Claude anhand deiner Branche und der Wettbewerber entscheiden.
+              </p>
+            </div>
+            <div
+              role="radiogroup"
+              aria-labelledby="designstil-title"
+              className="grid grid-cols-2 sm:grid-cols-3 gap-3"
+              onKeyDown={(e) => {
+                const step = ARROW_STEP[e.key];
+                if (!step) return;
+                e.preventDefault();
+                const i = STYLE_OPTIONS.findIndex((o) => o.id === designStyle);
+                const next = STYLE_OPTIONS[(i + step + STYLE_OPTIONS.length) % STYLE_OPTIONS.length]!;
+                setDesignStyle(next.id);
+                document.getElementById(`stil-${next.id}`)?.focus();
+              }}
+            >
+              {STYLE_OPTIONS.map((st) => {
+                const active = designStyle === st.id;
+                const wide = st.id === "auto";
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    id={`stil-${st.id}`}
+                    role="radio"
+                    aria-checked={active}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => setDesignStyle(st.id)}
+                    className={cn(
+                      "group relative text-left rounded-xl border-2 overflow-hidden transition-all duration-150 bg-background flex flex-col",
+                      wide && "col-span-2 sm:col-span-3 sm:flex-row",
+                      active ? "border-primary shadow-md ring-2 ring-primary/20" : "border-border/60 hover:border-border"
+                    )}
+                  >
+                    <div className={cn("relative aspect-[16/10] bg-secondary overflow-hidden", wide && "sm:w-2/5 sm:shrink-0")}>
+                      <img
+                        src={`/style-previews/${st.id}.webp`}
+                        alt={`Vorschau Designstil ${st.label}`}
+                        loading="lazy"
+                        width={480}
+                        height={300}
+                        className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                      {st.id === "auto" && (
+                        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 text-white text-[10px] font-semibold px-2 py-0.5">
+                          <Sparkles size={10} /> Empfohlen
+                        </span>
+                      )}
+                      {active && (
+                        <span className="absolute right-2 top-2 grid place-items-center w-6 h-6 rounded-full bg-primary text-primary-foreground shadow">
+                          <Check size={14} />
+                        </span>
+                      )}
+                    </div>
+                    <div className={cn("p-2.5", wide && "sm:p-4 sm:self-center")}>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-medium">{st.label}</span>
+                        {st.dark && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-neutral-900 text-white">dunkel</span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">{st.description}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Design / Colors */}
           <div className="card-premium p-6 space-y-4">
             <div>
               <h2 className="font-serif text-lg font-semibold mb-1">Farben &amp; Logo</h2>
               <p className="text-sm text-muted-foreground">
-                Heller Hintergrund ist Pflicht (kein Dark Mode) — wähle 1–3 Akzentfarben, oder
-                übernimm sie automatisch von deiner eigenen Website.
+                Wähle 1–3 Akzentfarben oder übernimm sie automatisch von deiner eigenen Website. Der
+                Hintergrund gilt für helle Stile; dunkle Stile (Glassm. Extreme, Futuristic, AI Dark) setzen
+                einen eigenen dunklen Grund.
               </p>
             </div>
 

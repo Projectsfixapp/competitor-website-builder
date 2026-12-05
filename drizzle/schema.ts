@@ -71,6 +71,9 @@ export const projects = mysqlTable("projects", {
   ownSiteManualContent: mediumtext("ownSiteManualContent"),
   uploadedLogoUrl: varchar("uploadedLogoUrl", { length: 2048 }),
   uploadedImageUrls: json("uploadedImageUrls").$type<string[]>(),
+  // D-011: Freitext-Briefing des Kunden und gewählter Designstil ("auto" = Claude entscheidet). null = Altbestand.
+  customerBrief: text("customerBrief"),
+  designStyle: varchar("designStyle", { length: 32 }),
   errorMessage: text("errorMessage"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

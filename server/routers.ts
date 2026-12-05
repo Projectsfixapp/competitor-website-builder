@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { BACKGROUND_PRESETS, HEX_COLOR_PATTERN, ONE_YEAR_MS } from "@shared/const";
+import { CUSTOMER_BRIEF_MAX, DESIGN_STYLE_CHOICES, designStyleInfo, isDesignStyleChoice } from "@shared/designStyles";
 import { validateUrlShape } from "./_core/ssrf";
 import { clientIp, takeCheckBudget } from "./checkBudget";
 import { checkReachable, MAX_MANUAL_CONTENT } from "./scraper";
@@ -223,6 +224,9 @@ export const appRouter = router({
             .array(z.object({ dataUrl: z.string(), mimeType: z.string() }))
             .max(5)
             .optional(),
+          // D-011: Kundenwunsch (Freitext) und Designstil; "auto" = Claude entscheidet.
+          customerBrief: z.string().max(CUSTOMER_BRIEF_MAX).optional(),
+          designStyle: z.enum(DESIGN_STYLE_CHOICES).default("auto"),
         })
       )
       .mutation(async ({ ctx, input }) => {
@@ -313,6 +317,8 @@ export const appRouter = router({
           ownSiteManualContent: input.ownSiteUrl ? (manual[input.ownSiteUrl] ?? null) : null,
           uploadedLogoUrl,
           uploadedImageUrls,
+          customerBrief: input.customerBrief?.trim() ? input.customerBrief.trim() : null,
+          designStyle: input.designStyle,
         });
         await insertCompetitorUrls(projectId, input.competitorUrls, manual);
         return { projectId };
@@ -684,8 +690,21 @@ export async function handleAnalyzeRequest(
       insights,
       theme,
       provider,
+      customerBrief: project.customerBrief ?? null,
+      designStyle: isDesignStyleChoice(project.designStyle) ? project.designStyle : null,
     })
     );
+    const sd = site.generation.styleDecision;
+    if (sd) {
+      send("status", {
+        step: "generating",
+        message:
+          sd.by === "kunde"
+            ? `Designstil: ${designStyleInfo(sd.style).label}`
+            : `Designstil von Claude gewählt: ${designStyleInfo(sd.style).label} – ${sd.reason}`,
+        progress: 91,
+      });
+    }
     if (site.generation.removed.length > 0) {
       send("warning", {
         message: `${site.generation.removed.length} unbelegte Aussage(n) entfernt (keine erfundenen Zahlen/Kundenstimmen).`,

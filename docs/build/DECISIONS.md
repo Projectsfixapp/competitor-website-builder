@@ -73,3 +73,14 @@ Format: ID · Datum · Entscheidung · Begründung · Status (entschieden / Vors
 - Regeln: nur transform/opacity/clip-path/stroke-dashoffset, alles hinter `prefers-reduced-motion: no-preference`, Zeiger-Effekte nur bei feinem Zeiger, Deko `aria-hidden`, ohne JS alles sichtbar.
 - **JS-Budget 8 → 12 KB** (Ist 8,7 KB). Bewusst: eine Datei, keine Abhängigkeit, kein CDN.
 - Bestehende Builds (z. B. Projekt 8) bleiben eingefroren; sie bekommen das nur durch einen neuen Lauf (SiteModel wird nicht gespeichert, Ticket offen).
+
+## D-011 · 05.12.2026 · Kundenwunsch-Feld + Designstile (Dennis)
+- **Auftrag:** Schreibfeld, in dem der Kunde beschreibt, was er möchte und was besonders ist; Designauswahl Minimal, Luxury, Glassmorphism, Glassm. Extreme, Magazine, Commerce, Futuristic, AI Dark, Brutalism plus „Claude entscheidet" (nach Branche und aktuellem Stand); jede Auswahl mit Bild des Designs.
+- **Kundenwunsch:** `projects.customerBrief` (max 2000 Zeichen, Migration 0013). Geht als eigener Prompt-Block `KUNDENWUNSCH` an die KI (Begrenzer nicht fälschbar, HARTE REGELN haben Vorrang) und als Evidenz `ev-briefing` (`source: customer_briefing`). Folge: Fakten, die der Kunde selbst über sein Unternehmen nennt (Gründungsjahr, Einsatzgebiet …), dürfen auf der Seite stehen; erfunden wird weiter nichts.
+- **Designstil:** `projects.designStyle` (`auto` | 9 Stil-IDs, Default `auto`), im SiteModel `brand.style` (optional, additive Schemaänderung, Version bleibt 1). Der Compiler hängt eine reine CSS-Ebene an (`server/site/styles.ts`), kein neues Markup, keine Fremd-Fonts (System-Stacks).
+- **Claude entscheidet:** Bei `auto` wählt das Modell `brand.style` + `styleReason` aus der Liste (mit „Passt zu"-Hinweisen); ungültige Wahl → deterministischer Stichwort-Rückfall (`fallbackStyleFor`, Default `minimal`). Die Entscheidung erscheint als Live-Schritt im Lauf.
+- **Kein-Dark-Mode-Garantie aufgehoben für drei Stile** (Glassm. Extreme, Futuristic, AI Dark), weil Dennis sie ausdrücklich will. Dunkle Stile ersetzen Hintergrund/Text VOR `buildTheme`, damit alle Kontraste neu gerechnet werden; Markenfarben werden auf ≥ 3:1 gegen den Grund angehoben (WCAG 1.4.11). Helle Stile übernehmen die Kundenfarben unverändert.
+- **Vorschaubilder** (`client/public/style-previews/*.webp`) sind Screenshots echter Compiler-Ausgabe der fiktiven Fixture „Voltwerk Muster" (`scripts/stylePreviews.ts` + `.py`); `auto.webp` = Mosaik aller Stile. Nach Stiländerungen neu erzeugen.
+- **Altbestand:** Projekte ohne Stil (`designStyle` null) bauen byte-gleich wie vorher (Build-Hashes aller 3 Fixtures vor/nach identisch geprüft, Test „ohne Stil = Basis-CSS").
+- **Ehrliche Grenze:** „Liquid Glass" ist eine CSS-Annäherung (Blur, Sättigung, Lichtkanten, Aurora), keine echte Lichtbrechung. Didot/Bodoni gibt es nicht auf jedem System; Luxury fällt dann auf Palatino/Georgia zurück.
+- **Status:** gebaut
