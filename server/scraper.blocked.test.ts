@@ -13,9 +13,11 @@ import {
   BLOCK_RETRY,
   checkReachable,
   detectBlock,
+  detectParked,
   pageFromManualContent,
   ScrapeBlockedError,
   ScrapeHttpError,
+  ScrapeParkedError,
   scrapeOwnSite,
   scrapePage,
 } from "./scraper";
@@ -81,6 +83,35 @@ describe("scrapePage: Warteseiten werden nicht mehr als Inhalt übernommen", () 
     const page = await scrapePage("https://x.example/");
     expect(page.title).toBe("Mustermann Bau");
     expect(page.headlines).toContain("Tiefbau");
+  });
+});
+
+// Echte Antwort von www.tschischka.de (05.12.2026, Weiterleitung auf ts1.domainname.de), gekürzt.
+const PARKED = `<!DOCTYPE html><html><head><title>tschischka.de steht zum Verkauf - domainname.de</title></head><body><h1>Domain kaufen</h1></body></html>`;
+
+describe("geparkte Domains (Befund Projekt 8: tschischka.de)", () => {
+  beforeEach(() => safeFetchMock.mockReset());
+
+  it("erkennt Verkaufsseiten am Titel und an Park-Diensten", () => {
+    expect(detectParked(PARKED)).toBe(true);
+    expect(detectParked("<html><head><title>example.com is for sale!</title></head></html>")).toBe(true);
+    expect(detectParked('<html><script src="https://www.sedoparking.com/x.js"></script></html>')).toBe(true);
+  });
+
+  it("Gegenprobe: Shops, Makler und echte Firmen sind keine Parkseiten", () => {
+    expect(detectParked("<html><head><title>Kerzen kaufen | geilstekerze.de</title></head></html>")).toBe(false);
+    expect(detectParked("<html><head><title>Häuser zu verkaufen – Immobilien Müller</title></head></html>")).toBe(false);
+    expect(detectParked("<html><head><title>Bauwerksabdichtung & Schimmelsanierung | SchimmelFuchs</title></head></html>")).toBe(false);
+    expect(detectParked(NORMAL)).toBe(false);
+  });
+
+  it("scrapePage wirft ScrapeParkedError, ohne zweiten Abruf; checkReachable meldet nicht erreichbar", async () => {
+    safeFetchMock.mockImplementation(async () => res(PARKED));
+    await expect(scrapePage("https://www.tschischka.de")).rejects.toBeInstanceOf(ScrapeParkedError);
+    expect(safeFetchMock).toHaveBeenCalledTimes(1);
+    const r = await checkReachable("https://www.tschischka.de");
+    expect(r.state).toBe("unreachable");
+    expect(r.message).toMatch(/Domain-Verkaufsseite/);
   });
 });
 

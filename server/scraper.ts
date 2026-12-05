@@ -348,6 +348,29 @@ export class ScrapeHttpError extends Error {
   }
 }
 
+/** Unter der Adresse steht keine Firmenseite, sondern eine Domain-Verkaufs-/Parkseite (Befund tschischka.de, Projekt 8). */
+export class ScrapeParkedError extends Error {
+  constructor(public readonly url: string) {
+    super(
+      "Unter dieser Adresse steht keine Firmenseite, sondern eine Domain-Verkaufsseite. Bitte die richtige Adresse eintragen oder die Seite weglassen."
+    );
+    this.name = "ScrapeParkedError";
+  }
+}
+
+// Titel nennt eine Domain und deren Verkauf ("tschischka.de steht zum Verkauf", "example.com is for sale").
+// Bewusst NICHT: "kaufen"/"zu verkaufen" allein, sonst trifft es Shops und Immobilienmakler.
+const PARKED_TITLE =
+  /<title>[^<]*\b[a-z0-9-]+\.[a-z]{2,}\b[^<]*(steht zum verkauf|ist zu verkaufen|is for sale|may be for sale|kann (gekauft|erworben) werden|wurde geparkt|is parked)/i;
+const PARKED_MARKERS =
+  /sedoparking\.com|parkingcrew\.net|bodis\.com\/|dan\.com\/buy-domain|afternic\.com\/forsale|\/ts1domains\//i;
+
+/** Erkennt geparkte bzw. zum Verkauf stehende Domains. Rein, ohne Netz (testbar). */
+export function detectParked(html: string): boolean {
+  const head = html.slice(0, 20_000);
+  return PARKED_TITLE.test(head) || PARKED_MARKERS.test(head);
+}
+
 const BLOCK_MARKERS: RegExp[] = [
   /<title>\s*(just a moment|attention required|access denied|einen moment|ddos-guard|checking your browser)/i,
   /challenges\.cloudflare\.com|cf-browser-verification|cf_chl_|__cf_chl/i,
@@ -403,6 +426,7 @@ async function fetchPageHtmlOnce(url: string, timeoutMs: number): Promise<string
     const blocked = detectBlock(res.status, res.headers, html);
     if (blocked) throw new ScrapeBlockedError(url, blocked);
     if (res.status >= 400) throw new ScrapeHttpError(url, res.status);
+    if (detectParked(html)) throw new ScrapeParkedError(url);
     return html;
   } finally {
     clearTimeout(timeout);
@@ -438,7 +462,7 @@ export async function checkReachable(url: string): Promise<Reachability> {
     return { url, state: "ok", message: "erreichbar" };
   } catch (err) {
     if (err instanceof ScrapeBlockedError) return { url, state: "blocked", message: err.message };
-    if (err instanceof ScrapeHttpError || err instanceof SsrfBlockedError) {
+    if (err instanceof ScrapeHttpError || err instanceof ScrapeParkedError || err instanceof SsrfBlockedError) {
       return { url, state: "unreachable", message: err.message };
     }
     return {
