@@ -100,3 +100,16 @@ als Mindeststandard und der Motor als Bauweg festgelegt waren. Ergebnis: kein Wo
 falsches Logo, Markenfarbe fehlte. Dennis: der Fehler war das Bauen, nicht das Verschicken.
 Entscheidung: verbindliche Regeln R1–R5 in `CLAUDE.md` im Repo-Wurzelverzeichnis. Unter Standard wird
 nicht gebaut; kann der Stand es nicht, vorher Dennis fragen.
+
+## D-014 · 05.12.2026 · Bau-Motor: Claude Code headless statt Compiler (Dennis)
+- Kundenprojekte werden nach der Analyse vom isolierten Motor gebaut (`deploy/motor/`, MOTOR_PLAN.md): eigenes Netz, Ausgang nur zu api.anthropic.com, kein Docker-Socket, Fremdinhalte nur als Daten.
+- App legt Job an (`server/motor/motorJobs.ts`), Poller übernimmt `dist/` erst bei Status `fertig`.
+- Hinweis: Branch `bau/meisterwerk-20261203` hat eine eigene D-013 (Kontrast-/Freistell-Gates) – Nummernkollision, beim Merge dort umnummerieren.
+- **Status:** entschieden
+
+## D-015 · 05.12.2026 · Qualitätsstandard + Prüftor, nichts wird ungeprüft gezeigt (Dennis)
+- **Wortlaut (Kern):** „Ohne diesen Qualitätsstandard erreicht zu haben, wird keine Webseite ausgespielt oder gezeigt. … mindestens 10.000 € Agenturniveau … Bilder hochskaliert oder neu gebaut in 4K … Animationen sauber und flüssig … aus einem Guss.“
+- Umsetzung: `docs/build/QUALITAETSSTANDARD.md` (Q1–Q8). Prüftor = Selbstprüfung + `pruefer.mjs` (harte Messung) + unabhängiger Art Director (eigene Claude-Sitzung, jede Note ≥ 8, „10.000 €?“ = Ja). Bis 2 Nachbesser-Runden, sonst Status fehler, nichts sichtbar.
+- Bilder: KI-Hochskalierung offline (Real-ESRGAN realesr-general-x4v3, CPU). KI-Bilderzeugung erlaubt (Dennis: „KI-Hochskalieren + neu bauen“), nur gekennzeichnet, nie als echtes Projektfoto; im Motor noch kein Bilddienst freigeschaltet (offen bei Dennis).
+- Ersetzt die Mittags-Entscheidung „keine generierten Bilder“.
+- **Status:** entschieden

@@ -11,6 +11,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN npm install -g @anthropic-ai/claude-code@2.1.292
 
+# KI-Hochskalierung offline (QUALITAETSSTANDARD Q5.3): PyTorch CPU + Real-ESRGAN realesr-general-x4v3 (BSD-3)
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && rm -rf /var/lib/apt/lists/*     && pip3 install --break-system-packages --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu     && mkdir -p /opt/hochskalieren     && curl -fsSL -o /opt/hochskalieren/realesr-general-x4v3.pth          https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth
+COPY hochskalieren.py /usr/local/bin/hochskalieren
+COPY bildgenerator.sh /usr/local/bin/bildgenerator
+RUN chmod 755 /usr/local/bin/hochskalieren /usr/local/bin/bildgenerator
+
 USER node
 WORKDIR /home/node
 COPY --chown=node:node kontext/browser/ /home/node/.cache/ms-playwright/
@@ -26,5 +32,6 @@ ENV CHROME=/home/node/.cache/ms-playwright/chromium-1248/chrome-linux-arm64/chro
     DISABLE_ERROR_REPORTING=1 \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 
-COPY --chown=node:node worker.sh auftrag.md /motor/
+# /motor gehoert root: Bauer und Art Director koennen Standard, Pruefer und Worker nicht aendern
+COPY worker.sh auftrag.md QUALITAETSSTANDARD.md pruefer.mjs art-director.md /motor/
 ENTRYPOINT ["bash", "/motor/worker.sh"]
