@@ -44,7 +44,7 @@ Prompt-Injection in einer gescrapten Seite = Befehle auf dem Bauserver. S3 träg
 
 ## Offen, wartet auf Dennis
 - **Token:** auf S3 `claude setup-token` ausführen und als `CLAUDE_CODE_OAUTH_TOKEN` in `/opt/bau/cwb/motor.env` (600) ablegen.
-- Higgsfield je Lauf erlauben? (2 Credits pro Bild, Verwandlung = 3+ Bilder.)
+- ~~Higgsfield~~ **entschieden 05.12. (Dennis): kein Higgsfield, keine generierten Bilder.** Nur Fotos der alten Kundenwebsite + Kunden-Uploads. Verwandlung/Szenen nur daraus (Bildfolge, Tiefe, Freistellen); nie Wettbewerberfotos. Higgsfield-MCP im Motor-Container nicht verfügbar machen.
 - Zeitlimit je Lauf und Anzahl Läufe pro Tag (Abo-Kontingent wird mit Dennis' eigener Arbeit geteilt).
 
 ## Abo-Login: Risiko benannt
