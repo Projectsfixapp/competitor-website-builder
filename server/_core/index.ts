@@ -45,11 +45,18 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerAnalysisRoute(app);
-  // D-014: fertige Motor-Ergebnisse übernehmen (nur wenn MOTOR_JOBS_DIR gesetzt)
-  void import("../motor/motorJobs").then(async ({ startMotorPoller }) => {
-    const { saveSiteBuild, updateProjectStatus } = await import("../db");
-    startMotorPoller({ saveSiteBuild, updateProjectStatus });
-  });
+  // D-014/D-015: freigegebene Motor-Ergebnisse übernehmen (nur wenn der Motor vollständig konfiguriert ist)
+  void import("../motor/motorJobs")
+    .then(async ({ startMotorPoller }) => {
+      const { saveSiteBuild, updateProjectStatus, getProjectById } = await import("../db");
+      const t = startMotorPoller({
+        saveSiteBuild,
+        updateProjectStatus,
+        projektStatus: async (id) => (await getProjectById(id))?.status,
+      });
+      console.log(t ? "[motor] Poller aktiv" : "[motor] nicht konfiguriert – Compiler-Weg");
+    })
+    .catch((err) => console.error("[motor] Poller konnte nicht starten:", err));
   registerAccessLinkRoute(app);
 
   // Health check endpoint (used by docker-compose and deploy.sh)

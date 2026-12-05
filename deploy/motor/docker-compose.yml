@@ -16,7 +16,7 @@ services:
   # Holt alte Kundenseite + Mitbewerber (Internet ja, Zugangsdaten nein).
   sammler:
     build: ./sammler
-    image: cwb-motor-sammler:1
+    image: cwb-motor-sammler:2
     container_name: cwb-motor-sammler
     restart: unless-stopped
     networks: [aussen]
@@ -29,7 +29,7 @@ services:
 
   motor:
     build: .
-    image: cwb-motor:2
+    image: cwb-motor:3
     container_name: cwb-motor
     restart: unless-stopped
     depends_on: [proxy]
@@ -43,7 +43,10 @@ services:
       MOTOR_NACHBESSERN: "2"
     volumes:
       - /opt/bau/cwb/jobs:/jobs
+      - /opt/bau/cwb/motor-urteil:/urteil
     cap_drop: [ALL]
+    # Worker (root) braucht diese Rechte fuer Sperren, runuser und Prozessende; node bekommt sie nie.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID, SETGID]
     security_opt: [no-new-privileges:true]
     shm_size: 1gb
     cpus: 4

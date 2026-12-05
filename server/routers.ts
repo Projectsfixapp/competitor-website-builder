@@ -661,7 +661,7 @@ export async function handleAnalyzeRequest(
       send("status", {
         step: "generating",
         message:
-          "Ihre Website wird jetzt im Meisterwerk-Verfahren gebaut und von uns geprüft (ca. 1–3 Stunden). " +
+          "Ihre Website wird jetzt im Meisterwerk-Verfahren gebaut und unabhängig geprüft (in der Regel einige Stunden). " +
           "Sie können diese Seite schließen – die Vorschau erscheint hier, sobald sie die Qualitätsprüfung bestanden hat.",
         progress: 70,
       });

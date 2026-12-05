@@ -70,7 +70,7 @@ export function injectPreview(html: string, opts: { prefix: string; nonce?: stri
   const idx = rewritten.toLowerCase().lastIndexOf("</body>");
   const mitBlock = idx === -1 ? rewritten + block : rewritten.slice(0, idx) + block + rewritten.slice(idx);
   const kopf = `<script${nonceAttr}>${FETCH_BASE_SCRIPT}</script>`;
-  const h = mitBlock.search(/<head[^>]*>/i);
+  const h = mitBlock.search(/<head(\s[^>]*)?>/i);
   if (h === -1) return kopf + mitBlock;
   const ende = mitBlock.indexOf(">", h) + 1;
   return mitBlock.slice(0, ende) + kopf + mitBlock.slice(ende);

@@ -17,6 +17,17 @@ if (!dist || !aus) {
   process.exit(2);
 }
 fs.mkdirSync(path.join(aus, "ad"), { recursive: true });
+// Jeder Absturz = durchgefallen (nie eine alte Ergebnisdatei stehen lassen).
+fs.rmSync(path.join(aus, "pruefer.json"), { force: true });
+const abbruch = (err) => {
+  try {
+    fs.writeFileSync(path.join(aus, "pruefer.json"), JSON.stringify({ bestanden: false, punkte: [{ id: "pruefer_absturz", bestanden: false, beleg: String(err?.stack ?? err).slice(0, 1500) }] }));
+  } catch {}
+  console.error("Prüfer abgestürzt:", err);
+  process.exit(3);
+};
+process.on("uncaughtException", abbruch);
+process.on("unhandledRejection", abbruch);
 const punkte = [];
 const p = (id, bestanden, beleg) => punkte.push({ id, bestanden: Boolean(bestanden), beleg: String(beleg).slice(0, 1500) });
 
@@ -101,10 +112,17 @@ p("js_budget", jsGzip <= 250 * 1024, `${Math.round(jsGzip / 1024)} KB gzip`);
 // ── Browser ──────────────────────────────────────────────────────────────────
 const TYPEN = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".woff2": "font/woff2", ".mp4": "video/mp4", ".webm": "video/webm", ".txt": "text/plain", ".xml": "application/xml", ".md": "text/markdown" };
 const server = http.createServer((req, res) => {
-  let u = decodeURIComponent(req.url.split("?")[0]);
+  let u;
+  try {
+    u = decodeURIComponent(req.url.split("?")[0]);
+  } catch {
+    res.writeHead(400);
+    return res.end();
+  }
   if (u.endsWith("/")) u += "index.html";
   const f = path.join(dist, path.normalize(u).replace(/^(\.\.[/\\])+/, ""));
-  if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
+  const st = f === dist || f.startsWith(dist + path.sep) ? fs.lstatSync(f, { throwIfNoEntry: false }) : undefined;
+  if (!st || st.isSymbolicLink() || !st.isFile()) {
     if (fs.existsSync(path.join(f, "index.html"))) {
       res.writeHead(302, { Location: u + "/" });
       return res.end();
@@ -117,7 +135,11 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const basis = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ["--no-sandbox"] });
+// Seite darf nur den lokalen Prüfserver erreichen (kein Proxy, keine fremden Hosts).
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
+  args: ["--no-sandbox", "--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"],
+});
 
 const leistungsSeite = seiten.find((s) => /^\/(leistungen|leistung)\/[^/]+\/$/.test(s)) ?? seiten.find((s) => s.split("/").length === 3 && !s.startsWith(`/${blogBasis}/`) && s !== "/kontakt/");
 const ortsSeite = seiten.find((s) => /^\/(orte|einsatzgebiet|region)\/[^/]+\/$/.test(s));
@@ -248,7 +270,7 @@ p("layout_breiten", ueberbreit.length === 0, ueberbreit.length ? ueberbreit.join
 // fps mobil (Startseite, 2 Durchläufe, bester zählt – Messumgebung schwankt)
 {
   const { ctx, pg } = await seite(390, 844, 3);
-  await pg.goto(basis + "/", { waitUntil: "networkidle" });
+  await pg.goto(basis + "/", { waitUntil: "networkidle", timeout: 60000 }).catch((e) => console.error("goto", e.message));
   await pg.waitForTimeout(1500);
   const a = await durchscrollen(pg, 9000);
   await pg.evaluate(() => window.scrollTo(0, 0));
@@ -262,7 +284,7 @@ p("layout_breiten", ueberbreit.length === 0, ueberbreit.length ? ueberbreit.join
 // Reduced Motion: kein Text bleibt unsichtbar
 {
   const { ctx, pg, fehler } = await seite(1440, 900, 1, { reduced: true });
-  await pg.goto(basis + "/", { waitUntil: "networkidle" });
+  await pg.goto(basis + "/", { waitUntil: "networkidle", timeout: 60000 }).catch((e) => console.error("goto", e.message));
   const unsichtbar = await pg.evaluate(async () => {
     const h = document.documentElement.scrollHeight;
     for (let y = 0; y < h; y += innerHeight * 0.7) {
@@ -284,7 +306,7 @@ p("layout_breiten", ueberbreit.length === 0, ueberbreit.length ? ueberbreit.join
 // Markenfarbe: gerendert vorhanden, nicht verblasst
 if (markeArg && /^#[0-9a-f]{6}$/i.test(markeArg)) {
   const { ctx, pg } = await seite(1440, 900, 1);
-  await pg.goto(basis + "/", { waitUntil: "networkidle" });
+  await pg.goto(basis + "/", { waitUntil: "networkidle", timeout: 60000 }).catch((e) => console.error("goto", e.message));
   const farben = await pg.evaluate(() => {
     const z = {};
     for (const el of document.querySelectorAll("body *")) {
