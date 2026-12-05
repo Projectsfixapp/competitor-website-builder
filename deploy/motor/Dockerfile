@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN npm install -g @anthropic-ai/claude-code@2.1.292
 
 # KI-Hochskalierung offline (QUALITAETSSTANDARD Q5.3): PyTorch CPU + Real-ESRGAN realesr-general-x4v3 (BSD-3)
-RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && rm -rf /var/lib/apt/lists/*     && pip3 install --break-system-packages --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu     && mkdir -p /opt/hochskalieren     && curl -fsSL -o /opt/hochskalieren/realesr-general-x4v3.pth          https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && rm -rf /var/lib/apt/lists/*     && pip3 install --break-system-packages --no-cache-dir --ignore-installed torch numpy --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple     && mkdir -p /opt/hochskalieren     && curl -fsSL -o /opt/hochskalieren/realesr-general-x4v3.pth          https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth
 COPY hochskalieren.py /usr/local/bin/hochskalieren
 COPY bildgenerator.sh /usr/local/bin/bildgenerator
 RUN chmod 755 /usr/local/bin/hochskalieren /usr/local/bin/bildgenerator

@@ -29,7 +29,7 @@ services:
 
   motor:
     build: .
-    image: cwb-motor:1
+    image: cwb-motor:2
     container_name: cwb-motor
     restart: unless-stopped
     depends_on: [proxy]
@@ -39,7 +39,7 @@ services:
       HTTPS_PROXY: http://cwb-motor-proxy:8888
       HTTP_PROXY: http://cwb-motor-proxy:8888
       NO_PROXY: localhost,127.0.0.1
-      MOTOR_ZEITLIMIT: "5400"
+      MOTOR_ZEITLIMIT: "14400"
       MOTOR_NACHBESSERN: "2"
     volumes:
       - /opt/bau/cwb/jobs:/jobs

@@ -51,7 +51,11 @@ while true; do
     mkdir -p "$d/projekt"
     log "Job $(basename "$d") startet"
     AUFTRAG=$(sed "s#__JOB__#$d#g" /motor/auftrag.md)
-    rc=$(claude_lauf "$d" "$AUFTRAG" motor.log)
+    if [ -f "$d/nur-pruefen" ] && [ -f "$d/projekt/dist/index.html" ]; then
+      rc=0; log "nur-pruefen: vorhandenes dist durch das Prueftor"   # Bestandsbau (vor QUALITAETSSTANDARD) nachpruefen
+    else
+      rc=$(claude_lauf "$d" "$AUFTRAG" motor.log)
+    fi
     n=0
     ok=false
     while :; do

@@ -8,9 +8,10 @@ und eine Zeile nach stdout. Alphakanal wird klassisch (Lanczos) mitskaliert.
 import sys
 import time
 
-import numpy as np
-import torch
+# torch vor numpy laden (pip-numpy mit eigenem openblas; Debians numpy kollidiert mit torch).
+import torch  # noqa: I001
 import torch.nn.functional as F
+import numpy as np
 from PIL import Image, PngImagePlugin
 from torch import nn
 
@@ -72,7 +73,7 @@ def main():
     img = Image.open(ein)
     img.load()
     alpha = img.getchannel("A") if "A" in img.getbands() else None
-    rgb = np.asarray(img.convert("RGB"))
+    rgb = np.array(img.convert("RGB"))
     big = Image.fromarray(x4(modell(), rgb))
     ziel = (round(img.width * faktor), round(img.height * faktor))
     if big.size != ziel:

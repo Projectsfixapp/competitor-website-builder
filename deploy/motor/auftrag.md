@@ -24,7 +24,9 @@ messlatte.md + lehren.md vollstaendig lesen) und fuer Gestaltung impeccable, fro
 - Bilder kommen aus __JOB__/quellen/bilder (alte Kundenseite) und __JOB__/quellen/uploads (Kunde).
   Nie Fotos von Mitbewerbern. Zu kleine echte Fotos: mit `hochskalieren <eingabe> <ausgabe> [2|4]`
   (KI-Hochskalierung, offline) auf die noetige Groesse bringen und in `arbeit/5-bilder.md` als
-  "hochskaliert" vermerken. Neu erzeugte Fotos sind nur erlaubt, wenn `bildgenerator --verfuegbar`
+  "hochskaliert" vermerken. Nur so weit hochskalieren wie noetig (Faktor 2 vor 4), JEDES Ergebnis mit
+  dem Read-Werkzeug ansehen: wirkt es gemalt/kuenstlich (wellige Linien, Wachshaut), nicht grossflaechig
+  einsetzen. Dauer ca. 25 s je 0,3 Megapixel Quelle. Neu erzeugte Fotos sind nur erlaubt, wenn `bildgenerator --verfuegbar`
   "ja" meldet; dann als KI-Bild kennzeichnen (Metadaten + Bericht), nie als echtes Projektfoto
   ausgeben, keine Personen oder Arbeiten zeigen, die es nicht gab. Sonst: Szenen als Vektor (SVG).
 - Kein Internet ausser der Websuche (WebSearch). Alles andere liegt in __JOB__/quellen.
