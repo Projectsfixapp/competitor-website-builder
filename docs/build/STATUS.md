@@ -2,6 +2,14 @@
 
 Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
 
+## Stand 06.12.2026 03:40 — Vor Kundentest: Tool mobil + ehrliche Dauer (492bf5e) LIVE auf S3
+- `AppLayout`: unter `md` wird die Seitenleiste zur Kopfleiste (vorher Formular bei 390 px auf wenige Pixel gequetscht). Desktop unveraendert.
+- Formular-Hinweis: statt „ca. 3 Minuten" jetzt Analyse Minuten, Bau + Pruefung in der Regel einige Stunden (Weil-Motorlauf 05.12.: ~4 h).
+- `deploy/motor/job_aus_projekt.sh` (0767973): las Spalte `insights` (gibt es nicht). Achtung: Hand-Jobs ohne App-Signatur baut der Worker ohnehin nie.
+- Gemessen: Builder-Image tsc 0 + vitest 474 gruen; health 200, Positivkontrolle 404, Live-JS enthaelt neuen Text, kein Overflow bei 390/1440 auf `/`, `/new`, `/project/13`, Anmelde-Dialog mobil ok, 0 JS-Fehler. Kundenkontingent 2/15 unberuehrt.
+- Kundenweg-Test ueber Intern-Link (2/3 verbraucht): Projekt 13 „Kundenweg-Test Glas (Weil)", alle Felder (Logo + 2 Bilder + Wunsch + glass-extreme + 4 Mitbewerber + eigene Seite) -> Scraping, Analyse, Motor-Job `p13-1796522881516` gestartet 02:08 UTC.
+- Rueckweg: `cd /opt/bau/cwb && cp docker-compose.yml.vor-492bf5e docker-compose.yml && docker compose -p cwb -f docker-compose.yml --env-file cwb.env up -d app` (davor `.vor-d5b7493` = b48160f).
+
 ## Stand 05.12.2026 23:30 — Geparkte Domains erkannt (1962e10) LIVE auf S3
 - Scraper wirft `ScrapeParkedError` bei Domain-Verkaufsseiten (Titel nennt Domain + Verkauf, oder Park-Dienst); Vorabpruefung meldet „nicht erreichbar" mit Hinweis. Befund Projekt 8 (tschischka.de).
 - Image `cwb-app:1962e10` auf S3 gebaut, im Builder-Image tsc 0 + vitest 466 gruen. Live: health 200, tschischka.de → unreachable (Verkaufsseite), schimmelfuchs.de → ok, 404-URL → unreachable. Motor-Job p12 lief waehrend des Neustarts weiter (Poller dateibasiert).
