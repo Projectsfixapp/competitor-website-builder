@@ -61,3 +61,11 @@ Fortsetzen bei Kontextwechsel: diese Datei zuerst lesen, dann `TASKS.md`.
 ## Blocker
 - Keine Keys/Verträge für SEO-/GEO-Provider verifiziert (wartet auf `PROVIDER_MATRIX.md`).
 - 36-Monats-Vertrag: nur B2B, rechtliche Prüfung vor Produktivaktivierung (§10.1).
+
+## Stand 06.12.2026 01:55 — Glas-Leiste (D-016) LIVE auf S3 (b48160f)
+- App `cwb-app:b48160f` live (Adresse jetzt https://cwb-204-168-186-126.sslip.io, Eingang auf S3 laut Sitzung dell-20). Motor `cwb-motor:4` mit neuem auftrag.md + /motor/glas-leiste.html.
+- Gemessen: /api/health 200, unbekannte tRPC-Route 404 (Positivkontrolle), Poller aktiv, D-016-Code im Live-Bundle, Linux-Tests 474 grün.
+- Panne beim Umschalten: die zuerst gebauten Images cwb-app:b48160f/cwb-motor:4 waren verschwunden (Ursache unbekannt, vermutlich Aufräumen einer Parallel-Sitzung) → App neu gebaut, compose vorher zurückgesetzt; App lief durchgehend weiter.
+- Rückweg App: `cd /opt/bau/cwb && cp docker-compose.yml.vor-b48160f docker-compose.yml && docker compose -p cwb -f docker-compose.yml --env-file cwb.env up -d app`
+- Rückweg Motor: `cd /opt/bau/cwb-motor && cp alt-vor-gn/{auftrag.md,Dockerfile,docker-compose.yml} . && docker compose -p cwb-motor -f docker-compose.yml up -d motor` (Image :3 vorhanden)
+- Offen: kein echter Kundenlauf mit Glas-Stil gemessen.
