@@ -50,11 +50,11 @@ export default function AppLayout({ children, title, subtitle, actions }: AppLay
   }
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="min-h-screen bg-background flex flex-col md:flex-row">
       {/* ── Sidebar ──────────────────────────────────────────────────────── */}
-      <aside className="w-60 shrink-0 border-r border-border/60 flex flex-col bg-card">
+      <aside className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-border/60 flex flex-row flex-wrap md:flex-col md:flex-nowrap items-center md:items-stretch bg-card">
         {/* Logo */}
-        <Link href="/" className="h-16 px-5 flex items-center gap-2.5 border-b border-border/60">
+        <Link href="/" className="h-14 md:h-16 px-4 md:px-5 flex items-center gap-2.5 md:border-b border-border/60">
           <div className="w-7 h-7 bg-primary rounded-md flex items-center justify-center shrink-0">
             <Sparkles size={14} className="text-primary-foreground" />
           </div>
@@ -67,8 +67,8 @@ export default function AppLayout({ children, title, subtitle, actions }: AppLay
         </Link>
 
         {/* Nav */}
-        <nav className="flex-1 p-3 space-y-0.5">
-          <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider px-2 py-2">
+        <nav className="order-last md:order-none basis-full md:basis-auto flex md:block gap-1 md:flex-1 px-3 pb-2 md:p-3 md:space-y-0.5">
+          <p className="hidden md:block text-[10px] font-medium text-muted-foreground uppercase tracking-wider px-2 py-2">
             Navigation
           </p>
           {navItems.map((item) => {
@@ -97,8 +97,8 @@ export default function AppLayout({ children, title, subtitle, actions }: AppLay
 
           {!isAuthenticated && (
             <>
-              <Separator className="my-3" />
-              <p className="px-2.5 text-xs text-muted-foreground leading-relaxed">
+              <Separator className="my-3 hidden md:block" />
+              <p className="hidden md:block px-2.5 text-xs text-muted-foreground leading-relaxed">
                 Melde dich an, um deine Projekte zu speichern und zu exportieren.
               </p>
             </>
@@ -106,13 +106,13 @@ export default function AppLayout({ children, title, subtitle, actions }: AppLay
         </nav>
 
         {/* User */}
-        <div className="p-3 border-t border-border/60">
+        <div className="ml-auto md:ml-0 p-2 md:p-3 md:border-t border-border/60">
           {isAuthenticated ? (
             <UserMenu name={user?.name} email={user?.email} />
           ) : (
             <Button
               size="sm"
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              className="md:w-full bg-primary text-primary-foreground hover:bg-primary/90"
               onClick={() => setAuthOpen(true)}
             >
               Anmelden
@@ -125,7 +125,7 @@ export default function AppLayout({ children, title, subtitle, actions }: AppLay
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
         {(title || actions) && (
-          <header className="h-16 px-8 flex items-center justify-between border-b border-border/60 bg-card/50 backdrop-blur-sm shrink-0">
+          <header className="min-h-16 px-4 md:px-8 py-3 md:py-0 flex flex-wrap gap-3 items-center justify-between border-b border-border/60 bg-card/50 backdrop-blur-sm shrink-0">
             <div>
               {title && (
                 <h1 className="font-serif text-xl font-semibold leading-tight">{title}</h1>
@@ -139,7 +139,7 @@ export default function AppLayout({ children, title, subtitle, actions }: AppLay
         )}
 
         {/* Page Content */}
-        <main className="flex-1 overflow-auto p-8">
+        <main className="flex-1 overflow-auto p-4 md:p-8">
           {children}
         </main>
       </div>
@@ -162,7 +162,7 @@ function UserMenu({ name, email }: { name?: string | null; email?: string | null
       </div>
       <button
         onClick={logout}
-        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-border"
+        className="md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-border"
         title="Abmelden"
       >
         <LogOut size={12} className="text-muted-foreground" />
