@@ -7,7 +7,7 @@ mkdir -p "$J"
 q() { docker exec cwb-db sh -c "MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\" mysql -uroot cwb --default-character-set=utf8mb4 -N -B -e \"$1\""; }
 q "SELECT JSON_OBJECT('projekt_id',id,'firma',name,'eigene_url',ownSiteUrl,'kundenwunsch',customerBrief,'designstil',COALESCE(designStyle,'auto'),'farben_app',accentColors,'logo_upload',uploadedLogoUrl,'bilder_upload',uploadedImageUrls) FROM projects WHERE id=$P" > "$J/projekt.json"
 q "SELECT JSON_ARRAYAGG(url) FROM competitor_urls WHERE projectId=$P" > "$J/mb.json"
-q "SELECT insights FROM analysis_results WHERE projectId=$P ORDER BY id DESC LIMIT 1" > "$J/analyse.json" || true
+q "SELECT JSON_OBJECT('usps',usps,'keywords',keywords,'toneOfVoice',toneOfVoice,'structurePatterns',structurePatterns,'ctaPatterns',ctaPatterns,'targetAudience',targetAudience,'competitorSummaries',competitorSummaries) FROM analysis_results WHERE projectId=$P ORDER BY id DESC LIMIT 1" > "$J/analyse.json" || true
 python3 - "$J" <<'PY'
 import json,sys
 j=sys.argv[1]
