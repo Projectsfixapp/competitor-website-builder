@@ -755,8 +755,10 @@ export default function NewProject() {
               <strong className="text-foreground">Was passiert als nächstes?</strong> Das Tool
               scraped alle URLs, extrahiert Texte und Struktur, analysiert USPs und Conversion-Muster
               mit <strong className="text-foreground">{PROVIDERS.find(p => p.id === llmProvider)?.name}</strong> und
-              generiert eine mehrseitige Website. Das dauert ca. 3 Minuten — der Fortschritt wird live angezeigt.
-              Die Vorschau ist voll klickbar; Download oder Betreuung gibt es nach dem Kauf.
+              plant eine mehrseitige Website. Die Analyse dauert wenige Minuten und wird live angezeigt.
+              Danach wird die Website gebaut und unabhängig geprüft, das dauert in der Regel einige Stunden.
+              Du kannst die Seite dann schließen; die Vorschau erscheint im Projekt, sobald sie die Prüfung
+              bestanden hat. Die Vorschau ist voll klickbar; Download oder Betreuung gibt es nach dem Kauf.
             </p>
           </div>
 
