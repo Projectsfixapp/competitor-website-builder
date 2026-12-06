@@ -25,6 +25,7 @@ import { SITE_JS } from "./js";
 import { resolveHref } from "./links";
 import { buildHeadTags, buildLlmsTxt, buildRobots, buildSitemap } from "./seo";
 import { buildStyleCss, styleColors } from "./styles";
+import { GLASS_NAV_JS, hasGlassNav } from "./blocks/glassNav";
 
 export interface CompileOptions {
   /** Vorschau-Build: noindex/nofollow, robots Disallow, keine Sitemap, Formulare deaktiviert. */
@@ -147,7 +148,7 @@ export function compileSiteWithReport(input: SiteModel, opts: CompileOptions = {
   }
 
   files.push(file("assets/site.css", TYPES.css, css));
-  files.push(file("assets/site.js", TYPES.js, SITE_JS));
+  files.push(file("assets/site.js", TYPES.js, hasGlassNav(style) ? SITE_JS + GLASS_NAV_JS : SITE_JS));
   const sitemap = buildSitemap(model, preview);
   if (sitemap) files.push(file("sitemap.xml", TYPES.xml, sitemap));
   files.push(file("robots.txt", TYPES.txt, buildRobots(model, { preview, allowTrainingBots })));

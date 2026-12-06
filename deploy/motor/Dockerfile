@@ -33,7 +33,7 @@ ENV CHROME=/home/node/.cache/ms-playwright/chromium-1248/chrome-linux-arm64/chro
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 
 # /motor gehoert root: Bauer und Art Director koennen Standard, Pruefer und Worker nicht aendern
-COPY worker.sh auftrag.md QUALITAETSSTANDARD.md pruefer.mjs art-director.md urteil.py markenfarbe.py /motor/
+COPY worker.sh auftrag.md QUALITAETSSTANDARD.md pruefer.mjs art-director.md urteil.py markenfarbe.py glas-leiste.html /motor/
 # Worker laeuft als root (Vertrauensgrenze), Agent/Pruefer/Art Director per runuser als node.
 USER root
 ENTRYPOINT ["bash", "/motor/worker.sh"]

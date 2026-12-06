@@ -3,6 +3,7 @@
  *
  * Regeln:
  *  - Nur Overrides auf bestehende Klassen und Custom-Properties, kein neues Markup.
+ *    Ausnahme D-016: die Glas-Stile bekommen die Glas-Leiste (blocks/glassNav.ts, eigenes Markup + JS).
  *  - Farben kommen weiter aus dem WCAG-geprüften Theme (color.ts). Dunkle Stile ersetzen nur Hintergrund und
  *    Textfarbe VOR buildTheme, damit alle abgeleiteten Kontraste neu berechnet werden.
  *  - Schriften nur aus System-Stacks (keine Fremd-Fonts, kein IP-Transfer an Dritte, siehe css.ts).
@@ -10,6 +11,7 @@
  *  - Kein Stil gesetzt → leere Ebene, Altbestand baut byte-gleich.
  */
 import { type DesignStyleId, designStyleInfo } from "../../shared/designStyles";
+import { GLASS_NAV_CSS } from "./blocks/glassNav";
 import { type BrandColors, contrastRatio, ensureContrast } from "./color";
 
 const DARK_BG: Partial<Record<DesignStyleId, string>> = {
@@ -103,7 +105,8 @@ body{background:radial-gradient(52% 48% at 4% 2%,color-mix(in srgb,var(--primary
 .frame,.hero__frame{border:1px solid var(--glass-edge)}
 .cta__panel{border:1px solid color-mix(in srgb,#fff 22%,transparent)}
 .bgfx{opacity:.05}
-`,
+.gnav{--gn-bg:color-mix(in srgb,#fff 46%,transparent);--gn-edge:color-mix(in srgb,#fff 72%,transparent);--gn-shine:color-mix(in srgb,#fff 92%,transparent);--gn-pill:color-mix(in srgb,#fff 64%,transparent)}
+${GLASS_NAV_CSS}`,
   "glass-extreme": `
 :root{--radius:30px;--lg:color-mix(in srgb,#fff 8%,transparent);--lg-edge:color-mix(in srgb,#fff 20%,transparent);--lg-shine:color-mix(in srgb,#fff 38%,transparent)}
 body::before{content:"";position:fixed;inset:-25%;z-index:-2;pointer-events:none;background:radial-gradient(32% 28% at 18% 22%,color-mix(in srgb,var(--primary) 60%,transparent),transparent 70%),radial-gradient(30% 28% at 82% 28%,color-mix(in srgb,var(--accent) 55%,transparent),transparent 70%),radial-gradient(38% 32% at 52% 88%,color-mix(in srgb,var(--link) 40%,transparent),transparent 72%);filter:blur(40px);opacity:.9}
@@ -124,7 +127,8 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-2;pointer-events:none
 .frame,.hero__frame,.gallery__item{border:1px solid var(--lg-edge)}
 .icon{stroke-width:1.6}
 .bgfx{opacity:.08}
-`,
+.gnav{--gn-bg:linear-gradient(160deg,color-mix(in srgb,#fff 14%,transparent),color-mix(in srgb,#fff 4%,transparent)),color-mix(in srgb,var(--bg) 42%,transparent);--gn-edge:color-mix(in srgb,#fff 18%,transparent);--gn-shine:color-mix(in srgb,#fff 36%,transparent);--gn-pill:color-mix(in srgb,#fff 13%,transparent)}
+${GLASS_NAV_CSS}`,
   magazine: `
 :root{--font-display:${SERIF};--radius:0px;--radius-sm:0px}
 h1,h2,h3{font-weight:600;letter-spacing:-.018em}

@@ -113,3 +113,10 @@ nicht gebaut; kann der Stand es nicht, vorher Dennis fragen.
 - Bilder: KI-Hochskalierung offline (Real-ESRGAN realesr-general-x4v3, CPU). KI-Bilderzeugung erlaubt (Dennis: „KI-Hochskalieren + neu bauen“), nur gekennzeichnet, nie als echtes Projektfoto; im Motor noch kein Bilddienst freigeschaltet (offen bei Dennis).
 - Ersetzt die Mittags-Entscheidung „keine generierten Bilder“.
 - **Status:** entschieden
+
+## D-016 · 06.12.2026 · Glas-Stile bekommen die Glas-Leiste (Dennis)
+- **Auftrag:** Bildschirmaufnahme einer Glas-Seitenleiste („Clevr AI“), „Bau das ins Morph Glass Design ein!“, Ziel auf Nachfrage: die Glas-Stile des Builders (`glass`, `glass-extreme`).
+- Umsetzung Compiler: `server/site/blocks/glassNav.ts` ersetzt für die Glas-Stile die Kopfzeile. Desktop ab 1180 px schwebende Leiste links (eingeklappt Symbole + Tooltip, aufgeklappt Beschriftung, Gruppen Leistungen/Ratgeber mit echter Anzahl), gleitende Glas-Pille, „Kontakt“ verwandelt die Leiste in ein Kontakt-Fenster. Mobil Kopfzeile + Schublade. Eigenes Markup + JS nur für diese zwei Stile (Ausnahme zur Regel „nur CSS-Overrides“ aus D-011); alle anderen Stile bauen byte-gleich.
+- Bewusst weggelassen aus der Vorlage: Suche, Nachtmodus, Fantasie-Zähler, Nutzerprofil (wären Attrappen bzw. erfunden).
+- Umsetzung Motor: `deploy/motor/auftrag.md` verlangt die Leiste bei Glas-Stilen; Referenz `deploy/motor/glas-leiste.html` wird aus dem Compiler erzeugt (`scripts/glasLeisteReferenz.ts`), ein Test hält sie aktuell.
+- **Status:** entschieden

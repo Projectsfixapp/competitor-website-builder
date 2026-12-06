@@ -4,6 +4,7 @@ import { icon } from "../icons";
 import { assetHref, routeHref } from "../links";
 import { detectMotif, motifSvg } from "../motif";
 import { contactRows, telHref } from "./contact";
+import { hasGlassNav, renderGlassNav } from "./glassNav";
 import { type RenderCtx, imgHtml } from "./context";
 import { hasLeadingHero, renderBlocks } from "./index";
 
@@ -21,6 +22,7 @@ export function navPages(model: SiteModel): SitePage[] {
 
 export function renderHeader(ctx: RenderCtx): string {
   const { model, page } = ctx;
+  if (hasGlassNav(model.brand.style)) return renderGlassNav(ctx);
   const items = navPages(model)
     .map((p) => {
       const current = p.slug === page.slug ? ` aria-current="page"` : "";

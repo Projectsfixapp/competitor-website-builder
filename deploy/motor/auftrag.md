@@ -55,6 +55,15 @@ messlatte.md + lehren.md vollstaendig lesen) und fuer Gestaltung impeccable, fro
      Lesbarkeit hellere/dunklere Toene ableiten, aber der Farbton bleibt.
    - eingabe.json `designstil`: ist ein fester Stil gewaehlt, baue in diesem Stil; bei `auto` waehle und
      begruende. `kundenwunsch` umsetzen, soweit es nicht gegen diese Regeln verstoesst.
+   - **Glas-Stile (`glass`, `glass-extreme`, auch wenn du sie bei `auto` waehlst): Navigation ist die
+     Glas-Leiste** (Dennis 06.12.2026, D-016). Referenz mit Markup, CSS und JS: `/motor/glas-leiste.html`
+     (im Browser oeffnen und ansehen). Pflicht: schwebende Mattglas-Leiste links, eingeklappt nur Symbole
+     mit Tooltip, Aufklappen per Pfeilknopf; helle Glas-Pille liegt auf der aktuellen Seite und gleitet unter
+     Maus/Fokus mit; Leistungen/Ratgeber als aufklappbare Gruppe mit echter Anzahl; "Kontakt" verwandelt die
+     Leiste in ein Kontakt-Fenster (echte Telefon/E-Mail/Anschrift, Zurueck-Knopf, Escape); mobil Kopfzeile +
+     dieselbe Leiste als Schublade. Markenfarbe statt Gruen der Vorlage. Nichts Erfundenes hineinbauen
+     (keine Suche ohne Suchfunktion, kein Nachtmodus, keine Fantasie-Zaehler). Tastatur und
+     prefers-reduced-motion muessen funktionieren.
 5. **Bilder** (`arbeit/5-bilder.md`): Fuer JEDES Bild echte Pixelgroesse messen (PIL). Ein Bild wird nie
    groesser angezeigt als seine echte Aufloesung. Hero, Vollbild-Hintergrund und Galerie nur mit Bildern
    ab 1200 px Breite. Kleinere Bilder nur klein (Karte, Portrait) oder gar nicht. Wichtige Bildteile
